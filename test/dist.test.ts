@@ -11,7 +11,7 @@ const near = (actual: number, expected: number, relative = 1e-10) => {
 describe('normal distribution against Abramowitz and Stegun (1964), p. 954', () => {
   it.each([
     [1.96, 0.97500210485178],
-    [2.576, 0.99500246768426498],
+    [2.576, 0.995002467684265],
     [2.58, 0.99505998424223],
   ])('P(%f) to 14 decimals', (z, p) => expect(1 - normalTail(z)).toBeCloseTo(p, 13));
 });

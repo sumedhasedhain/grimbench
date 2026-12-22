@@ -4,6 +4,7 @@ import {
   formatFraction,
   interval,
   parseReported,
+  toNumber,
   type Reported,
   type Rounding,
 } from './decimal.ts';
@@ -142,7 +143,9 @@ const ROUNDING_NOTE: Partial<Record<Rounding, string>> = {
   truncate: 'The value does fit if the digits were cut off instead of rounded.',
 };
 
-const list = (items: string[]) => items.join('; ');
+/** Drops binary noise such as 0.30000000000000004 */
+const tidy = (x: number) => String(Number(x.toPrecision(12)));
+const places = (d: number) => `${d} ${d === 1 ? 'decimal' : 'decimals'}`;
 
 type Fields = Partial<Record<Column, Reported>>;
 
@@ -217,7 +220,7 @@ export function checkRow(row: Row, settings: Settings = DEFAULTS): RowResult {
       } satisfies Record<Test, RegExp>)
     : undefined;
   if (test === null) fail('test', `"${clip(cells.test)}" is not a test. Use ${TESTS.join(', ')}.`);
-  const tails = parseChoice(cells.tails, { two: /^(|2|two)/i, one: /^(1|one)/i });
+  const tails = parseChoice(cells.tails, { two: /^(2|two|$)/i, one: /^(1|one)/i });
   if (!tails || !/^(|[12]|one|two)([\s-]?(tailed|sided))?$/i.test(cells.tails)) {
     fail('tails', `"${clip(cells.tails)}" is not recognised. Use one or two.`);
   }
@@ -304,8 +307,8 @@ function checkMean(
   });
   const basis =
     items > 1n
-      ? `${n.mag} people x ${items} items give ${cells} whole-number answers`
-      : `${n.mag} whole-number answers`;
+      ? `${cells} whole-number values (${n.mag} people x ${items} items)`
+      : `${n.mag} whole-number values`;
   const assumption = assumed ? ' This assumes whole-number data.' : '';
 
   if (first > last) {
@@ -315,8 +318,7 @@ function checkMean(
       verdict: 'inconsistent',
       summary: `No total of ${basis} gives a mean printed as ${mean.text}.${assumption}`,
       why: [
-        `${mean.text} x ${cells} = ${printFraction(mean.mag * cells, 10n ** BigInt(mean.decimals), mean.decimals, mean.negative)}, but the answers must add up to a whole number.`,
-        `The closest totals give ${below.fraction} = ${below.exact} and ${above.fraction} = ${above.exact}.`,
+        `${mean.text} x ${cells} = ${printFraction(mean.mag * cells, 10n ** BigInt(mean.decimals), mean.decimals, mean.negative)}, but whole-number values must add up to a whole number.`,
         ...roundingNotes(settings.rounding, (r) => {
           const [a, b] = totals(interval(mean, r), cells);
           return a <= b;
@@ -335,7 +337,7 @@ function checkMean(
     name: 'GRIM',
     verdict: powerless ? 'no-power' : 'consistent',
     summary: powerless
-      ? `Every mean with ${mean.decimals} decimals is possible with ${basis}, so GRIM cannot tell right from wrong here.`
+      ? `Every mean with ${places(mean.decimals)} is possible with ${basis}, so GRIM cannot tell right from wrong here.`
       : `${mean.text} is possible with ${basis}: for example ${print(first).fraction} = ${print(first).exact}.${assumption}`,
     why: powerless
       ? []
@@ -386,7 +388,7 @@ function checkGrimmer(
       name: 'GRIMMER',
       verdict: powerless ? 'no-power' : 'consistent',
       summary: powerless
-        ? `With n = ${n} and an SD this large, practically every SD with ${sd.decimals} decimals is possible, so GRIMMER cannot tell right from wrong here.`
+        ? `With n = ${n} and an SD this large, practically every SD with ${places(sd.decimals)} is possible, so GRIMMER cannot tell right from wrong here.`
         : `An SD of ${sd.text} is possible with this mean: for example, a total of ${found.total} and a sum of squares of ${found.squares} give ${example(found)}.${assumption}`,
       why: [],
       nearest: [],
@@ -394,7 +396,7 @@ function checkGrimmer(
     };
   }
 
-  const what = items > 1n ? 'item totals per person' : 'answers';
+  const what = items > 1n ? 'item totals per person' : 'values';
   const why = [
     `The ${what} are whole numbers, so their squares add up to a whole number, which is odd or even together with the total.`,
   ];
@@ -514,7 +516,6 @@ function checkPercent(percent: Reported, n: Reported | undefined, settings: Sett
       verdict: 'inconsistent',
       summary: `No whole number out of ${n.mag} is ${formatFraction(percent.mag, 10n ** BigInt(percent.decimals), percent.decimals)}%.`,
       why: [
-        `The closest counts are ${list(nearest.map((x) => `${x.fraction} = ${x.exact}`))}.`,
         ...roundingNotes(settings.rounding, (r) => {
           const [a, b] = totals(percentInterval(percent, r), n.mag);
           return a <= b;
@@ -529,7 +530,7 @@ function checkPercent(percent: Reported, n: Reported | undefined, settings: Sett
     name: 'Percentage',
     verdict: powerless ? 'no-power' : 'consistent',
     summary: powerless
-      ? `With n = ${n.mag}, every percentage with ${percent.decimals} decimals is possible, so this check cannot tell right from wrong.`
+      ? `With n = ${n.mag}, every percentage with ${places(percent.decimals)} is possible, so this check cannot tell right from wrong.`
       : `${print(first).fraction} = ${print(first).exact} matches.`,
     why: [],
     nearest: [],
@@ -571,9 +572,8 @@ function checkP(
   const df = test === 'z' ? '' : `(${df1?.text}${test === 'F' ? `, ${df2?.text}` : ''})`;
   const result = `${test}${df} = ${statistic.text}`;
   const kind = directional ? `${tails}-tailed ` : '';
-  const why = [
-    `Allowing for rounding of the printed values, ${result} gives a ${kind}p of ${show(range)}.`,
-  ];
+  const gives = `gives a ${kind}p of ${show(range)} once rounding is allowed for`;
+  const why: string[] = [];
   if (!directional && tails === 'one') {
     why.push(`The tails setting does not apply to ${test}, which always uses its upper tail.`);
   }
@@ -582,7 +582,7 @@ function checkP(
     return {
       ...base,
       verdict: 'not-checked',
-      summary: `No p-value reported. Recomputed p: ${show(range)}.`,
+      summary: `No p-value reported. ${result} ${gives}.`,
       causes: [],
     };
   }
@@ -601,7 +601,7 @@ function checkP(
     return {
       ...base,
       verdict: 'consistent',
-      summary: `${shown} agrees with ${result}.`,
+      summary: `${shown} agrees with ${result}, which ${gives}.`,
       causes: [],
     };
   }
@@ -609,11 +609,17 @@ function checkP(
   if (directional && matches(other, rounding)) {
     why.push(`The reported value does match a ${other}-tailed test.`);
   }
-  why.push(...roundingNotes(rounding, (r) => matches(tails, r)));
+  const [statLo, statHi] = toNumber(interval(statistic, rounding));
+  const [pLo, pHi] = reportedRange(p, rounding);
+  const sign = statistic.negative ? '-' : '';
+  why.push(
+    `${statistic.text} stands for values from ${sign}${tidy(statLo)} to ${sign}${tidy(statHi)}, and ${shown} for p-values from ${tidy(pLo)} to ${tidy(pHi)}.`,
+    ...roundingNotes(rounding, (r) => matches(tails, r)),
+  );
   return {
     ...base,
     verdict: 'inconsistent',
-    summary: `${shown} does not agree with ${result}, which gives ${show(range)}.`,
+    summary: `${shown} does not agree with ${result}, which ${gives}.`,
     causes: CAUSES['p-value'],
   };
 }
