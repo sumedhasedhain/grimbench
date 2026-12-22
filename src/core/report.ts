@@ -27,14 +27,21 @@ export const describeNearest = (check: Check) =>
     )
     .join(' or ');
 
+const SD_FORMULAS = {
+  unstated: 'SD formula not stated',
+  sample: 'SD divides by n - 1',
+  population: 'SD divides by n',
+};
+
 export const settingsText = (s: Settings) =>
-  `rounding: ${ROUNDINGS[s.rounding].toLowerCase()}; SD divides by ${s.sdFormula === 'sample' ? 'n - 1' : 'n'}`;
+  `rounding: ${ROUNDINGS[s.rounding].toLowerCase()}; ${SD_FORMULAS[s.sdFormula]}`;
 
 export function counts(checked: Checked[]) {
   const by = (o: RowResult['overall']) => checked.filter((c) => c.result.overall === o).length;
   return {
     total: checked.length - by('empty'),
     inconsistent: by('inconsistent'),
+    depends: by('depends'),
     consistent: by('consistent'),
     noPower: by('no-power'),
     notChecked: by('not-checked'),
@@ -49,6 +56,7 @@ export function summaryLine(checked: Checked[]): string {
     `${c.inconsistent} inconsistent`,
     `${c.consistent} consistent`,
   ];
+  if (c.depends) parts.push(`${c.depends} depending on missing details`);
   if (c.noPower) parts.push(`${c.noPower} without power`);
   if (c.notChecked) parts.push(`${c.notChecked} not checked`);
   if (c.invalid) parts.push(`${c.invalid} unreadable`);
@@ -57,7 +65,10 @@ export function summaryLine(checked: Checked[]): string {
 
 function csvCell(value: string): string {
   // Spreadsheets run cells that start with these characters as formulas; plain numbers are safe
-  const safe = /^[=+\-@\t\r]/.test(value) && !/^[+-]?[\d.]+$/.test(value) ? `'${value}` : value;
+  // They get an apostrophe, also after a semicolon, which some spreadsheets take for a cell border
+  const safe = /^[+-]?[\d.]+$/.test(value)
+    ? value
+    : value.replace(/(^|;)(\s*)(?=[=+\-@\uff1d\uff0b\uff0d\uff20])/g, "$1'$2");
   return /[",\n\r;]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
@@ -132,22 +143,35 @@ export function toMarkdown(checked: Checked[], settings: Settings): string {
     }
     out.push('');
   }
+  const names = new Set(
+    flagged.flatMap(({ result }) =>
+      result.checks.filter((c) => c.verdict === 'inconsistent').map((c) => c.name),
+    ),
+  );
+  const questions = [
+    ...(names.size > (names.has('p-value') ? 1 : 0)
+      ? ['How many observations does each value listed above rest on, after missing answers?']
+      : []),
+    ...(names.has('GRIM') || names.has('GRIMMER')
+      ? ['Are any of these variables averages of several items, or recorded in fractions?']
+      : []),
+    ...(names.has('p-value')
+      ? [
+          'Are the listed p-values one- or two-tailed, and were they or the degrees of freedom corrected?',
+          'Which test or method produced the listed p-values?',
+        ]
+      : []),
+    'How were the values rounded, and could the listed ones be checked against the data?',
+  ];
   if (flagged.length) {
-    out.push(
-      '## Questions for the authors',
-      '',
-      '1. How many observations does each value listed above rest on, after missing answers?',
-      '2. Are any of these variables averages of several items, or recorded in fractions?',
-      '3. How were the values rounded, and could the listed ones be checked against the data?',
-      '',
-    );
+    out.push('## Questions for the authors', '', ...questions.map((q, i) => `${i + 1}. ${q}`), '');
   }
   const skipped = checked.filter((c) =>
-    ['no-power', 'not-checked', 'invalid'].includes(c.result.overall),
+    ['depends', 'no-power', 'not-checked', 'invalid'].includes(c.result.overall),
   ).length;
   if (skipped) {
     out.push(
-      `For ${skipped} further ${skipped === 1 ? 'row' : 'rows'} no conclusion was possible, because the check has no power there, information is missing, or a cell could not be read.`,
+      `For ${skipped} further ${skipped === 1 ? 'row' : 'rows'} no conclusion was possible, because the check has no power there, a detail is not stated, or a cell could not be read.`,
       '',
     );
   }

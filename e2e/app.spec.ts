@@ -36,6 +36,8 @@ test('typing a row explains an impossible mean and clears when corrected', async
   await cell(page, 'n', 1).fill('28');
   await expect(rowButton(page, 1)).toHaveText(/Not checked/);
   await cell(page, 'mean', 1).fill('5.19');
+  await expect(rowButton(page, 1)).toHaveText(/Depends/);
+  await cell(page, 'data', 1).fill('integer');
   await expect(rowButton(page, 1)).toHaveText(/Inconsistent/);
   await expect(detail(page)).toContainText('5.18 (145/28 = 5.1786) or 5.21 (146/28 = 5.2143)');
   await expect(detail(page)).toContainText('Common innocent causes');
@@ -56,11 +58,11 @@ test('imports a pasted table and a file, and reports a bad one', async ({ page }
   await page.getByRole('button', { name: 'Paste or import a table' }).click();
   await page.getByRole('button', { name: 'Replace the table' }).click();
   await expect(page.getByRole('alert')).toContainText('empty');
-  await page.getByLabel('Table', { exact: true }).fill('Variable\tN\tM\tsite\nA\t28\t5.19\tx');
+  await page
+    .getByLabel('Table', { exact: true })
+    .fill('Variable\tN\tM\tsite\tData\nA\t28\t5.19\tx\tinteger');
   await page.getByRole('button', { name: 'Replace the table' }).click();
-  await expect(page.locator('#notes')).toHaveText(
-    /^Loaded 1 row\. Ignored columns: site\. 1 mean has no data type/,
-  );
+  await expect(page.locator('#notes')).toHaveText('Loaded 1 row. Ignored columns: site.');
   await expect(rowButton(page, 1)).toHaveText(/Inconsistent/);
 
   await page.getByRole('button', { name: 'Paste or import a table' }).click();
@@ -82,7 +84,52 @@ test('pastes spreadsheet cells straight into the grid', async ({ page }) => {
   await expect(cell(page, 'n', 1)).toHaveValue('28');
 });
 
+test('pasted numbers with commas are never split', async ({ page }) => {
+  await cell(page, 'mean', 1).fill('5.19');
+  await paste(page, 'n', 1, '1,028\n1,234\n');
+  await expect(cell(page, 'n', 1)).toHaveValue('1,028');
+  await expect(cell(page, 'items', 1)).toHaveValue('');
+  await expect(rowButton(page, 1)).toHaveText(/Cannot read/);
+  await expect(detail(page)).toContainText('contains a comma');
+  await cell(page, 'sd', 3).fill('1.10');
+  await paste(page, 'mean', 3, '5,19\n3,45');
+  await expect(cell(page, 'sd', 3)).toHaveValue('1.10');
+  await paste(page, 'label', 1, 'Age, years\nValue, total');
+  await expect(cell(page, 'label', 2)).toHaveValue('Value, total');
+  await expect(cell(page, 'n', 1)).toHaveValue('1,028');
+});
+
+test('a pasted table changes only the columns it contains', async ({ page }) => {
+  await cell(page, 'label', 1).fill('Weight');
+  await cell(page, 'data', 1).fill('continuous');
+  await paste(page, 'n', 1, 'n\tmean\n28\t72.35');
+  await expect(cell(page, 'mean', 1)).toHaveValue('72.35');
+  await expect(cell(page, 'label', 1)).toHaveValue('Weight');
+  await expect(cell(page, 'data', 1)).toHaveValue('continuous');
+  await expect(rowButton(page, 1)).toHaveText(/Not checked/);
+});
+
+test('a table of the hardest rows does not block the page', async ({ page }) => {
+  await page.getByRole('button', { name: 'Paste or import a table' }).click();
+  await page
+    .getByLabel('Table', { exact: true })
+    .fill('n,mean,sd,data\n' + '40000,5,0.4000000001,integer\n'.repeat(999));
+  await page.getByRole('button', { name: 'Replace the table' }).click();
+  await expect(page.locator('#summary')).toContainText('999 rows, 0 inconsistent', {
+    timeout: 10_000,
+  });
+});
+
+test('an unstated data type is not a flag', async ({ page }) => {
+  await paste(page, 'n', 1, '28\t\t\t72.35');
+  await expect(rowButton(page, 1)).toHaveText(/Depends/);
+  await expect(detail(page)).toContainText('Set data to integer');
+  await cell(page, 'data', 1).fill('integer');
+  await expect(rowButton(page, 1)).toHaveText(/Inconsistent/);
+});
+
 test('the rounding convention changes the verdict', async ({ page }) => {
+  await cell(page, 'data', 1).fill('integer');
   await cell(page, 'n', 1).fill('88');
   await cell(page, 'mean', 1).fill('3.12');
   await expect(rowButton(page, 1)).toHaveText(/ Consistent/);
@@ -92,10 +139,14 @@ test('the rounding convention changes the verdict', async ({ page }) => {
 });
 
 test('the SD formula setting is applied', async ({ page }) => {
+  await cell(page, 'data', 1).fill('integer');
   await cell(page, 'n', 1).fill('5');
   await cell(page, 'mean', 1).fill('2.80');
   await cell(page, 'sd', 1).fill('1.17');
+  await expect(rowButton(page, 1)).toHaveText(/Depends/);
   await expect(detail(page)).toContainText('computed by dividing by n.');
+  await page.getByLabel('SD divides by').selectOption('sample');
+  await expect(rowButton(page, 1)).toHaveText(/Inconsistent/);
   await page.getByLabel('SD divides by').selectOption('population');
   await expect(rowButton(page, 1)).toHaveText(/ Consistent/);
 });

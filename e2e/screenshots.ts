@@ -14,9 +14,15 @@ test('screenshots', async ({ page }) => {
   await page.getByRole('button', { name: 'Paste or import a table' }).click();
   await page
     .getByLabel('Table', { exact: true })
-    .fill('Variable\tN\tM\tSD\nSynthetic: calm\t28\t5.19\t1.34\nSynthetic: tense\t27\t3.85\t1.41');
+    .fill(
+      'Variable\tN\tData\tM\tSD\nSynthetic: calm\t28\tinteger\t5.19\t1.34\nSynthetic: tense\t27\tinteger\t3.85\t1.41',
+    );
   await page.screenshot({ path: `${dir}/import.png` });
   await page.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.getByLabel('data, row 1', { exact: true }).fill('');
+  await page.locator('#detail').screenshot({ path: `${dir}/depends.png` });
+  await page.getByLabel('data, row 1', { exact: true }).fill('integer');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: /^Row 1:/ }).click();

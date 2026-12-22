@@ -110,9 +110,9 @@ export function renderDetail(
       h(
         'ul',
         {},
-        h('li', {}, 'n and mean, for whole-number answers such as ratings or counts (GRIM)'),
+        h('li', {}, 'n and mean, with data set to integer for ratings or counts (GRIM)'),
         h('li', {}, 'the same plus sd (GRIMMER), or DEBIT when data is set to binary'),
-        h('li', {}, 'n and percent'),
+        h('li', {}, 'n and percent, with data set to binary'),
         h('li', {}, 'test, df1, statistic and p, plus df2 for F'),
       ),
       h('p', {}, 'Type numbers exactly as printed: 5.20 says more than 5.2.'),

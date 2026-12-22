@@ -33,7 +33,9 @@ describe('reading tables', () => {
     expect(parseTable('mean,n,data\n1.0,4,integer').notes).toEqual([]);
   });
   it('reports extra cells', () => {
-    expect(parseTable('mean,n\n1.0,4\n1,234.5,4').notes.join()).toContain('Row 2 has more cells');
+    expect(parseTable('mean\tn\n1.0\t4\n1\t234.5\t4').notes.join()).toContain(
+      'Row 2 has more cells',
+    );
   });
   it.each([
     ['', /empty/],
@@ -48,7 +50,7 @@ describe('reading tables', () => {
 
 describe('exports', () => {
   it('CSV can be read back and neutralises formulas but not negative numbers', () => {
-    const text = 'label,mean,n\n"=HYPERLINK(""x"")",-5.18,28\n@b,5.19,28\n';
+    const text = 'label,mean,n,data\n"=HYPERLINK(""x"")",-5.18,28,integer\n@b,5.19,28,integer\n';
     const csv = toCsv(check(text), DEFAULTS);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).toContain(`'@b`);
@@ -58,7 +60,7 @@ describe('exports', () => {
   });
   it('Markdown escapes labels, stays neutral and lists causes', () => {
     const note = toMarkdown(
-      check('label,mean,n\n<img src=x> [a](b) | **c**,5.19,28\nok,5.18,28'),
+      check('label,mean,n,data\n<img src=x> [a](b) | **c**,5.19,28,integer\nok,5.18,28,'),
       DEFAULTS,
     );
     expect(note).toContain('&lt;img src=x\\> \\[a\\](b) \\| \\*\\*c\\*\\*');
@@ -68,7 +70,7 @@ describe('exports', () => {
     expect(note).not.toMatch(/fraud|fabricat|suspicious|wrongdoing/i);
   });
   it('keeps a label with line breaks on one line', () => {
-    const note = toMarkdown(check('label,mean,n\n"a\n## Row 9",5.19,28'), DEFAULTS);
+    const note = toMarkdown(check('label,mean,n,data\n"a\n## Row 9",5.19,28,integer'), DEFAULTS);
     expect(note).toContain('## Row 1, a \\#\\# Row 9');
   });
   it('Markdown says so when nothing was found', () => {

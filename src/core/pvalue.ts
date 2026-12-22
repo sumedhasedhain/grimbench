@@ -33,17 +33,27 @@ export function parseP(input: string): ReportedP | string {
 /** The set of exact p-values a reported p can stand for. */
 export function reportedRange(p: ReportedP, rounding: Rounding): Range {
   const v = Number(p.value.text);
-  if (p.op === '<') return [0, v];
-  if (p.op === '>') return [v, 1];
+  // "p < .000" and "p > 1.00" are printed zeros and ones that software or a hurried typist decorated
+  const literal = (p.op === '<' && v === 0) || (p.op === '>' && v === 1);
+  if (p.op === '<' && !literal) return [0, v];
+  if (p.op === '>' && !literal) return [v, 1];
   const [lo, hi] = toNumber(interval(p.value, rounding));
   return [lo, Math.min(1, hi)];
 }
 
-/** Degrees of freedom printed with decimals (Welch, Greenhouse-Geisser) are rounded values too. */
-function dfPoints(df: Reported, rounding: Rounding, wholeIsRounded: boolean): number[] {
-  if (df.decimals === 0 && !wholeIsRounded) return [Number(df.mag)];
-  const [lo, hi] = toNumber(interval(df, rounding));
-  return [0, 0.25, 0.5, 0.75, 1].map((f) => Math.max(lo + f * (hi - lo), 1e-6));
+/**
+ * Points at which to evaluate p. Degrees of freedom printed with decimals (Welch, Greenhouse-Geisser)
+ * are rounded values, whole ones are taken at face value. With `loose`, any printed df may have been
+ * rounded or cut off, so 4 covers 3.5 to 5.
+ */
+function dfPoints(df: Reported, rounding: Rounding, loose: boolean): number[] {
+  if (df.decimals === 0 && !loose) return [Number(df.mag)];
+  const unit = 10 ** -df.decimals;
+  const [lo, hi] = loose
+    ? [(Number(df.mag) - 0.5) * unit, (Number(df.mag) + 1) * unit]
+    : toNumber(interval(df, rounding));
+  const steps = loose ? 12 : 4;
+  return Array.from({ length: steps + 1 }, (_, k) => Math.max(lo + (k / steps) * (hi - lo), 1e-6));
 }
 
 export interface PInput {
@@ -56,14 +66,14 @@ export interface PInput {
 
 /**
  * Range of p over the rounding interval of the statistic. The tail shrinks as the statistic grows,
- * so the ends of its interval give the ends of the range. With wholeDfIsRounded, df printed without
- * decimals are treated as rounded as well.
+ * so the ends of its interval give the ends of the range. With looseDf, the df
+ * may have been rounded or cut off when printed.
  */
-export function recomputeP(input: PInput, rounding: Rounding, wholeDfIsRounded = false): Range {
+export function recomputeP(input: PInput, rounding: Rounding, looseDf = false): Range {
   const [lo, hiRaw] = toNumber(interval(input.statistic, rounding));
   const hi = input.test === 'r' ? Math.min(1, hiRaw) : hiRaw;
-  const a = input.df1 ? dfPoints(input.df1, rounding, wholeDfIsRounded) : [0];
-  const b = input.df2 ? dfPoints(input.df2, rounding, wholeDfIsRounded) : [0];
+  const a = input.df1 ? dfPoints(input.df1, rounding, looseDf) : [0];
+  const b = input.df2 ? dfPoints(input.df2, rounding, looseDf) : [0];
   const tail = (x: number, d1: number, d2: number): number => {
     switch (input.test) {
       case 'F':

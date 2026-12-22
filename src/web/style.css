@@ -235,6 +235,10 @@ tr.inconsistent th {
 tr.consistent .verdict {
   color: var(--green);
 }
+tr.depends .verdict,
+.depends .tag {
+  color: var(--amber);
+}
 tr.invalid .verdict {
   color: var(--amber);
   font-weight: 700;

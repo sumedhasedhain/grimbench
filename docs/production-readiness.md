@@ -13,4 +13,4 @@ Status: version 0.1, usable for real reviews by one person at a time. An honest 
 | Expert review                                    | No statistician or methodologist outside the project has reviewed it yet.                                                                                                               |
 | Distribution                                     | Not published on npm; no hosted copy. Run it from a clone.                                                                                                                              |
 
-Before relying on a flag, check the assumption behind it: the values are whole numbers (or averages of whole-number items), and n is the number of answers behind that very value.
+Before relying on a flag, check what it rests on: the data type you entered is right, the digits are those of the paper, and n is the number of answers behind that very value.

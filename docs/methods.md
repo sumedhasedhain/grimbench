@@ -49,7 +49,7 @@ Two conditions are always necessary: Q and T are both odd or both even (Allard),
 
 Anaya notes that n = 2, 3 and 4 have no simple pattern; the cases above settle them.
 
-If a search passes 50,000 steps, the result is "Not checked", never a flag. "No power" is shown when the SD interval always spans at least two consecutive whole Q.
+If the searches for one row pass 50,000 steps, or those for a whole table 1,000,000, the result is "Not checked", never a flag. "No power" is shown when the SD interval always spans at least two consecutive whole Q.
 
 Known answers: Anaya's list of possible variances for N = 5 and Table 1 (population variances); the examples in the vignette of the R package [scrutiny](https://cran.r-project.org/web/packages/scrutiny/vignettes/grimmer.html), with one and three items.
 
@@ -61,7 +61,7 @@ Known answers: Anaya's list of possible variances for N = 5 and Table 1 (populat
 - Sums of squares: every (T, Q) for n from 1 to 10, with Q up to 150 (n up to 4) or 70.
 - GRIMMER: every mean from 0 to 1 and SD up to 1.6 for n from 2 to 9 with one or two items (also n = 4 and 5 with three items, n = 12 and 16 with one), both SD formulas, four conventions. Both directions; each "possible" must name a dataset that exists.
 - DEBIT: every mean and SD with two decimals for n from 2 to 40.
-- 20,000 random samples with n up to 141 and 6,000 random test results, printed correctly, must never be flagged.
+- 20,000 random samples with n up to 141 and 6,000 random test results, printed correctly, must never be flagged. Neither must 2,000 random Welch-type results with df rounded or cut off to whole numbers.
 
 ## DEBIT
 
@@ -73,7 +73,7 @@ Known answers: Table 1 (N = 163), 127 of 280, Figure 1 (15 of 100), and the rang
 
 ## p-values
 
-The printed statistic stands for an interval, so it gives a range of p-values. A result is flagged only if that range and the interval of the reported p do not touch. Degrees of freedom printed with decimals are treated as rounded too and sampled at five points. A tolerance of 1e-8 (relative) can only prevent flags. Whole-number degrees of freedom are taken as exact. If a flagged t or F would fit with df that were rounded to whole numbers (some papers print Welch's 4.6 as 5), the explanation says so. For one-tailed t, z and r, either tail is accepted, because the predicted direction is unknown. F and chi-square always use the upper tail. For r, df1 is the number of pairs minus 2.
+The printed statistic stands for an interval, so it gives a range of p-values. A result is flagged only if that range and the interval of the reported p do not touch. Degrees of freedom printed with decimals are treated as rounded too and sampled at five points. A tolerance of 1e-8 (relative) can only prevent flags. Degrees of freedom of t and F can be fractions (Welch, Greenhouse-Geisser) that were shortened for printing. If a result does not fit the printed df but fits somewhere in the interval that covers rounding and cutting off (3.5 to 5 for a printed 4), the verdict is "Depends". For r and chi-square, whole df are exact. If the number of tails is not stated, a result that fits only a one-tailed test is "Depends" too. `p < .000` is read as .000. For one-tailed t, z and r, either tail is accepted, because the predicted direction is unknown. F and chi-square always use the upper tail. For r, df1 is the number of pairs minus 2.
 
 Formulas, from the [NIST Digital Library of Mathematical Functions](https://dlmf.nist.gov/):
 

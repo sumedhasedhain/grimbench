@@ -3,9 +3,15 @@ import { checkRow, emptyRow, type Row } from '../src/core/check.ts';
 import { ROUNDINGS, type Rounding } from '../src/core/decimal.ts';
 import { chi2Tail, fTail, normalTail, rTail, tTail } from '../src/core/dist.ts';
 
+/** Rows here state their data type and tails; test/no-assumptions.test.ts covers rows that do not. */
 const run = (cells: Partial<Row>, rounding: Rounding = 'either', sdFormula = 'sample') =>
   checkRow(
-    { ...emptyRow(), ...cells },
+    {
+      ...emptyRow(),
+      ...(cells.mean ? { data: 'integer' } : cells.percent ? { data: 'binary' } : {}),
+      ...(cells.test ? { tails: 'two' } : {}),
+      ...cells,
+    },
     { rounding, sdFormula: sdFormula as 'sample' | 'population' },
   );
 
@@ -190,8 +196,8 @@ describe('p-values', () => {
     const cells = { test: 't', statistic: '3.00', p: '.033' };
     expect(run({ ...cells, df1: '4.6' }).overall).toBe('consistent');
     const [check] = run({ ...cells, df1: '5' }).checks;
-    expect(check?.verdict).toBe('inconsistent');
-    expect(check?.why.join(' ')).toContain('were rounded to whole numbers');
+    expect(check?.verdict).toBe('depends');
+    expect(check?.why.join(' ')).toContain('were rounded or cut off');
   });
 
   it('never flags a correctly rounded report (6,000 simulated results)', () => {

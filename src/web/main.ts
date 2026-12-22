@@ -1,6 +1,7 @@
 import example from '../../examples/synthetic-study.csv?raw';
 import {
   checkRow,
+  checkTable,
   COLUMNS,
   DEFAULTS,
   emptyRow,
@@ -11,25 +12,18 @@ import {
 } from '../core/check.ts';
 import { ROUNDINGS, type Rounding } from '../core/decimal.ts';
 import { summaryLine, toCsv, toMarkdown, type Checked } from '../core/report.ts';
-import {
-  guessDelimiter,
-  MAX_BYTES,
-  MAX_CELL,
-  MAX_ROWS,
-  parseTable,
-  splitCells,
-} from '../core/table.ts';
+import { MAX_BYTES, MAX_ROWS, parsePaste, parseTable } from '../core/table.ts';
 import { renderDetail } from './detail.ts';
 import { $, download, h } from './dom.ts';
 import { drawMap, pointMapAt, setupMap } from './map.ts';
 
 const HINT: Partial<Record<Column, string>> = {
   items: 'Items averaged per person. Empty means 1.',
-  data: 'integer (default), binary (0/1) or continuous',
+  data: 'integer, binary (0/1, yes/no) or continuous. Without it, nothing is called inconsistent.',
   test: 't, F, chi2, z or r',
   df1: 'Degrees of freedom; for r, pairs minus 2',
   df2: 'Second degrees of freedom, only for F',
-  tails: 'two (default) or one',
+  tails: 'two or one, if the paper says',
   p: 'As printed: .032, < .001 or > .05',
 };
 const OPTIONS: Partial<Record<Column, string[]>> = {
@@ -44,6 +38,10 @@ let checked: Checked[] = [];
 let selected = 0;
 
 const check = (row: Row): Checked => ({ row, result: checkRow(row, settings) });
+const checkAll = (rows: Row[]): Checked[] => {
+  const results = checkTable(rows, settings);
+  return rows.map((row, i) => ({ row, result: results[i]! }));
+};
 const blank = (count: number) => Array.from({ length: count }, () => check(emptyRow()));
 const used = () => checked.filter((c) => c.result.overall !== 'empty');
 const body = h('tbody');
@@ -172,31 +170,16 @@ function pasteCells(event: ClipboardEvent, i: number, column: Column): void {
   if (!/[\t\n]/.test(text.replace(/\n+$/, ''))) return; // a single cell: let the browser do it
   event.preventDefault();
   try {
-    const table = parseTable(text);
-    const start = COLUMNS.indexOf(column);
-    let incoming: Partial<Row>[] = table.rows;
-    let note = table.notes.join(' ');
-    if (!table.hasHeader) {
-      const grid = splitCells(text, guessDelimiter(text));
-      incoming = grid.map((cells) =>
-        Object.fromEntries(
-          cells
-            .slice(0, COLUMNS.length - start)
-            .map((c, k) => [COLUMNS[start + k], c.slice(0, MAX_CELL)]),
-        ),
-      );
-      const lost = grid.some((cells) => cells.slice(COLUMNS.length - start).some(Boolean));
-      note = lost ? 'Some pasted cells did not fit to the right of this column.' : '';
-    }
-    if (i + incoming.length > MAX_ROWS) throw new Error(`The limit is ${MAX_ROWS} rows.`);
-    const next = [...checked];
-    incoming.forEach((cells, k) => {
-      next[i + k] = check({ ...(next[i + k]?.row ?? emptyRow()), ...cells });
+    const { rows, notes } = parsePaste(text, column);
+    if (i + rows.length > MAX_ROWS) throw new Error(`The limit is ${MAX_ROWS} rows.`);
+    const next = checked.map((c) => c.row);
+    rows.forEach((cells, k) => {
+      next[i + k] = { ...(next[i + k] ?? emptyRow()), ...cells };
     });
-    setRows(next);
+    setRows(checkAll(next));
     select(i);
     cellInput(i, column)?.focus();
-    say(`Pasted ${incoming.length} rows. ${note}`);
+    say([`Pasted ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}.`, ...notes].join(' '));
   } catch (error) {
     say(messageOf(error));
   }
@@ -234,7 +217,7 @@ function setupImport(): void {
       const { rows, notes } = parseTable(text.value);
       const before = keep ? used() : [];
       if (before.length + rows.length > MAX_ROWS) throw new Error(`The limit is ${MAX_ROWS} rows.`);
-      setRows([...before, ...rows.map(check)]);
+      setRows(checkAll([...before.map((c) => c.row), ...rows]));
       say([`Loaded ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}.`, ...notes].join(' '));
       text.value = '';
       dialog.close();
@@ -280,7 +263,7 @@ function setup(): void {
   const recheck = () => {
     settings.rounding = rounding.value as Rounding;
     settings.sdFormula = formula.value as Settings['sdFormula'];
-    checked = checked.map((c) => check(c.row));
+    checked = checkAll(checked.map((c) => c.row));
     checked.forEach((_, i) => paintRow(i));
     paintOutputs();
   };
@@ -293,7 +276,7 @@ function setup(): void {
   const mayDiscard = () => !used().length || confirm('Discard the rows in the table?');
   $('example').addEventListener('click', () => {
     if (!mayDiscard()) return;
-    setRows(parseTable(example).rows.map(check));
+    setRows(checkAll(parseTable(example).rows));
     say('Loaded a synthetic example. The numbers describe no real study.');
   });
   $('clear').addEventListener('click', () => {

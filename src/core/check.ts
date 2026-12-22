@@ -19,6 +19,9 @@ import {
   percentInterval,
   printFraction,
   nearestCounts,
+  newBudget,
+  SEARCH_LIMIT,
+  type Budget,
   printSd,
   squaresRange,
   totals,
@@ -61,14 +64,20 @@ export type Row = Record<Column, string>;
 
 export interface Settings {
   rounding: Rounding;
-  sdFormula: SdFormula;
+  /** 'unstated' tests n - 1 and does not flag what fits a division by n */
+  sdFormula: SdFormula | 'unstated';
 }
-export const DEFAULTS: Settings = { rounding: 'either', sdFormula: 'sample' };
+export const DEFAULTS: Settings = { rounding: 'either', sdFormula: 'unstated' };
 
-export type Verdict = 'consistent' | 'inconsistent' | 'no-power' | 'not-checked';
+/**
+ * 'depends': the numbers would be inconsistent only under an assumption that the row does not state,
+ * such as whole-number data or a two-tailed test. It is never counted or exported as a finding.
+ */
+export type Verdict = 'consistent' | 'inconsistent' | 'depends' | 'no-power' | 'not-checked';
 export const VERDICT_LABEL: Record<Verdict | 'invalid' | 'empty', string> = {
   consistent: 'Consistent',
   inconsistent: 'Inconsistent',
+  depends: 'Depends',
   'no-power': 'No power',
   'not-checked': 'Not checked',
   invalid: 'Cannot read',
@@ -109,29 +118,30 @@ const MAX_ITEMS = 1000;
 
 export const CAUSES: Record<CheckName, string[]> = {
   GRIM: [
-    'The variable was measured in fractions (weight, time); if so, set data to continuous.',
+    'The variable was measured in fractions, such as weight or time.',
     'Some answers are missing, so this mean rests on a smaller n than the one given.',
     'The score averages several items, or allows halves or other fractions.',
-    'The value was rounded twice, truncated, or mistyped.',
+    'The value was rounded twice, truncated, or mistyped, or a spreadsheet added a zero (5.2 became 5.20).',
     'The mean is weighted or adjusted (for example, a marginal mean from a model).',
   ],
   GRIMMER: [
-    'The variable was measured in fractions (weight, time); if so, set data to continuous.',
+    'The variable was measured in fractions, such as weight or time.',
     'The SD divides by n instead of n - 1, or is really a standard error.',
     'Some answers are missing, so the values rest on a smaller n than the one given.',
     'The score averages several items, or allows halves or other fractions.',
-    'The mean or the SD was rounded twice, truncated, or mistyped.',
+    'The mean or the SD was rounded twice, truncated, or mistyped, or a spreadsheet added a zero.',
   ],
   DEBIT: [
     'The variable is not coded 0 and 1, or is an average over groups.',
     'The SD is really a standard error, or belongs to another row.',
     'Some answers are missing, so the values rest on a smaller n than the one given.',
-    'The mean or the SD was rounded twice, truncated, or mistyped.',
+    'The mean or the SD was rounded twice, truncated, or mistyped, or a spreadsheet added a zero.',
   ],
   Percentage: [
     'Some answers are missing, so the denominator is smaller than the n given.',
     'The percentage is weighted, or describes responses instead of people.',
-    'The value was adjusted so that a column adds up to 100, rounded twice, or mistyped.',
+    'It is a mean of individual percentages, or a proportion such as .29, and not a share of n.',
+    'The value was adjusted so that a column adds up to 100, rounded twice, or mistyped, or a spreadsheet added a zero.',
   ],
   'p-value': [
     'The p-value is one-tailed, or corrected for multiple comparisons.',
@@ -156,7 +166,25 @@ export function emptyRow(): Row {
   return Object.fromEntries(COLUMNS.map((c) => [c, ''])) as Row;
 }
 
-export function checkRow(row: Row, settings: Settings = DEFAULTS): RowResult {
+/** Search steps for a whole table, so that no table can block the page for long. */
+const TABLE_LIMIT = 1_000_000;
+
+export function checkTable(rows: Row[], settings: Settings = DEFAULTS): RowResult[] {
+  let left = TABLE_LIMIT;
+  return rows.map((row) => {
+    const start = Math.min(SEARCH_LIMIT, left);
+    const budget = { left: start };
+    const result = checkRow(row, settings, budget);
+    left = Math.max(0, left - (start - budget.left));
+    return result;
+  });
+}
+
+export function checkRow(
+  row: Row,
+  settings: Settings = DEFAULTS,
+  budget: Budget = newBudget(),
+): RowResult {
   const cells = Object.fromEntries(COLUMNS.map((c) => [c, (row[c] ?? '').trim()])) as Row;
   if (COLUMNS.every((c) => c === 'label' || !cells[c])) {
     return { overall: 'empty', errors: [], checks: [] };
@@ -196,12 +224,13 @@ export function checkRow(row: Row, settings: Settings = DEFAULTS): RowResult {
     fail('percent', 'A share of n must be between 0 and 100 percent.');
   }
 
-  const data = parseChoice(cells.data, {
-    integer: /^(|int(eger)?|whole|count|likert)$/i,
+  // An empty data type or number of tails stays undefined: nothing may be flagged because of a guess
+  const data = parseUnlessEmpty(cells.data, {
+    integer: /^(int(eger)?|whole|count|likert)$/i,
     binary: /^(bin(ary)?|0\/1|dichotomous|yes\/no)$/i,
     continuous: /^(cont(inuous)?|decimal|real)$/i,
   });
-  if (!data) {
+  if (data === null) {
     fail('data', `"${clip(cells.data)}" is not a data type. Use integer, binary or continuous.`);
   }
   if (data === 'binary') {
@@ -213,18 +242,19 @@ export function checkRow(row: Row, settings: Settings = DEFAULTS): RowResult {
     }
     if (v.items && v.items.mag !== 1n) fail('items', 'Leave items empty for binary data.');
   }
-  const test = cells.test
-    ? parseChoice(cells.test, {
-        t: /^t$/i,
-        F: /^f$/i,
-        chi2: /^(chi-?(2|sq|squared?)?|chi[\s\u00b2^]?2?|x\^?2|[\u03c7\u03a7x](\u00b2|\^?2))$/i,
-        z: /^z$/i,
-        r: /^r$/i,
-      } satisfies Record<Test, RegExp>)
-    : undefined;
+  const test = parseUnlessEmpty(cells.test, {
+    t: /^t$/i,
+    F: /^f$/i,
+    chi2: /^(chi-?(2|sq|squared?)?|chi[\s\u00b2^]?2?|x\^?2|[\u03c7\u03a7x](\u00b2|\^?2))$/i,
+    z: /^z$/i,
+    r: /^r$/i,
+  } satisfies Record<Test, RegExp>);
   if (test === null) fail('test', `"${clip(cells.test)}" is not a test. Use ${TESTS.join(', ')}.`);
-  const tails = parseChoice(cells.tails, { two: /^(2|two|$)/i, one: /^(1|one)/i });
-  if (!tails || !/^(|[12]|one|two)([\s-]?(tailed|sided))?$/i.test(cells.tails)) {
+  const tails = parseUnlessEmpty(cells.tails, {
+    two: /^(2|two)([\s-]?(tailed|sided))?$/i,
+    one: /^(1|one)([\s-]?(tailed|sided))?$/i,
+  });
+  if (tails === null) {
     fail('tails', `"${clip(cells.tails)}" is not recognised. Use one or two.`);
   }
   let p: ReportedP | undefined;
@@ -244,10 +274,10 @@ export function checkRow(row: Row, settings: Settings = DEFAULTS): RowResult {
   if (errors.length) return { overall: 'invalid', errors, checks: [] };
 
   const checks: Check[] = [];
-  if (v.mean || v.sd) checks.push(...checkMean(v, data ?? 'integer', cells.data === '', settings));
-  if (v.percent) checks.push(checkPercent(v.percent, v.n, settings));
+  if (v.mean || v.sd) checks.push(...checkMean(v, data ?? undefined, settings, budget));
+  if (v.percent) checks.push(checkPercent(v.percent, v.n, data ?? undefined, settings));
   if (test !== undefined || v.statistic || p) {
-    checks.push(checkP(v, test ?? undefined, tails ?? 'two', p, settings.rounding));
+    checks.push(checkP(v, test ?? undefined, tails ?? undefined, p, settings.rounding));
   }
   if (!checks.length) {
     checks.push(
@@ -255,11 +285,17 @@ export function checkRow(row: Row, settings: Settings = DEFAULTS): RowResult {
     );
   }
   const has = (x: Verdict) => checks.some((c) => c.verdict === x);
-  const overall = (['inconsistent', 'consistent', 'no-power'] as const).find(has) ?? 'not-checked';
+  const overall =
+    (['inconsistent', 'depends', 'consistent', 'no-power'] as const).find(has) ?? 'not-checked';
   return { overall, errors, checks };
 }
 
-function parseChoice<T extends string>(text: string, choices: Record<T, RegExp>): T | null {
+/** undefined for an empty cell, null for text that matches no choice */
+function parseUnlessEmpty<T extends string>(
+  text: string,
+  choices: Record<T, RegExp>,
+): T | null | undefined {
+  if (!text) return undefined;
   for (const key in choices) if (choices[key].test(text)) return key;
   return null;
 }
@@ -273,6 +309,36 @@ const notChecked = (name: CheckName, summary: string): Check => ({
   causes: [],
 });
 
+interface Unstated {
+  /** Completes "Inconsistent only if ..." */
+  condition: string;
+  /** Why the row is not flagged, and what the reader can do */
+  advice: string;
+}
+
+/** Turns a failed check into "depends" when it rests on something the row does not state. */
+function unlessUnstated(check: Check, unstated: Unstated[]): Check {
+  if (check.verdict !== 'inconsistent' || !unstated.length) return check;
+  return {
+    ...check,
+    verdict: 'depends',
+    summary: `Inconsistent only if ${unstated.map((u) => u.condition).join(' and ')}. ${check.summary}`,
+    why: [...unstated.map((u) => u.advice), ...check.why],
+    causes: [],
+  };
+}
+
+const DATA_UNSTATED: Unstated = {
+  condition: 'these are whole-number data',
+  advice:
+    'The data type is not stated. Set data to integer if every single value is a whole number, or to continuous for measurements such as weight or time.',
+};
+const COUNT_UNSTATED: Unstated = {
+  condition: 'this is a count out of n',
+  advice:
+    'Set data to binary if each of the n people either counts or does not. A mean of individual percentages, or a proportion such as .29, cannot be checked this way.',
+};
+
 /** Re-runs a failed check under the more permissive conventions, so the reader sees what decides it. */
 function roundingNotes(used: Rounding, passes: (r: Rounding) => boolean): string[] {
   return (['either', 'truncate'] as const)
@@ -280,11 +346,13 @@ function roundingNotes(used: Rounding, passes: (r: Rounding) => boolean): string
     .map((r) => ROUNDING_NOTE[r] ?? '');
 }
 
+type DataType = 'integer' | 'binary' | 'continuous';
+
 function checkMean(
   v: Fields,
-  data: 'integer' | 'binary' | 'continuous',
-  assumed: boolean,
+  data: DataType | undefined,
   settings: Settings,
+  budget: Budget,
 ): Check[] {
   const { mean, sd, n } = v;
   const name = data === 'binary' && sd ? 'DEBIT' : sd ? 'GRIMMER' : 'GRIM';
@@ -312,14 +380,15 @@ function checkMean(
     items > 1n
       ? `${cells} whole-number values (${n.mag} people x ${items} items)`
       : `${n.mag} whole-number values`;
-  const assumption = assumed ? ' This assumes whole-number data.' : '';
+  const unstated = data ? [] : [DATA_UNSTATED];
+  const assumption = data ? '' : ' This assumes whole-number data.';
 
   if (first > last) {
     const [below, above] = neighbours(range, cells).map(print) as [Nearest, Nearest];
     const grim: Check = {
       name: 'GRIM',
       verdict: 'inconsistent',
-      summary: `No total of ${basis} gives a mean printed as ${mean.text}.${assumption}`,
+      summary: `No total of ${basis} gives a mean printed as ${mean.text}.`,
       why: [
         `${mean.text} x ${cells} = ${printFraction(mean.mag * cells, 10n ** BigInt(mean.decimals), mean.decimals, mean.negative)}, but whole-number values must add up to a whole number.`,
         ...roundingNotes(settings.rounding, (r) => {
@@ -331,7 +400,8 @@ function checkMean(
       causes: CAUSES.GRIM,
     };
     const skip = `Not run, because the mean itself does not fit n = ${n.mag}.`;
-    return sd ? [grim, notChecked(name, skip)] : [grim];
+    const shown = unlessUnstated(grim, unstated);
+    return sd ? [shown, notChecked(name, skip)] : [shown];
   }
 
   const powerless = grimHasNoPower(cells, mean.decimals);
@@ -355,14 +425,20 @@ function checkMean(
   return [
     grim,
     data === 'binary'
-      ? checkDebit(mean, sd, n.mag, settings)
-      : checkGrimmer(mean, sd, n.mag, items, settings, assumption),
+      ? checkDebit(mean, sd, n.mag, settings, budget)
+      : checkGrimmer(mean, sd, n.mag, items, settings, unstated, budget),
   ];
 }
 
 const otherFormula = (f: SdFormula): SdFormula => (f === 'sample' ? 'population' : 'sample');
+const formulaUnstated = (note: string): Unstated => ({
+  condition: 'the SD divides by n - 1',
+  advice: `${note} Choose the SD formula if the paper states it.`,
+});
 const formulaNote = (f: SdFormula) =>
   `The SD does fit if it was computed by dividing by ${f === 'sample' ? 'n - 1' : 'n'}.`;
+
+const TOO_MANY = 'Too many combinations to examine, so no verdict is given.';
 
 function checkGrimmer(
   mean: Reported,
@@ -370,7 +446,8 @@ function checkGrimmer(
   n: bigint,
   items: bigint,
   settings: Settings,
-  assumption: string,
+  unstated: Unstated[],
+  budget: Budget,
 ): Check {
   const setup = (r: Rounding, formula: SdFormula): GrimmerInput => ({
     mean: interval(mean, r),
@@ -379,11 +456,15 @@ function checkGrimmer(
     items,
     formula,
   });
-  const g = setup(settings.rounding, settings.sdFormula);
-  const found = grimmer(g);
-  if (found === 'unknown') {
-    return notChecked('GRIMMER', 'Too many combinations to examine, so no verdict is given.');
+  const formula = settings.sdFormula === 'unstated' ? 'sample' : settings.sdFormula;
+  const other = otherFormula(formula);
+  const g = setup(settings.rounding, formula);
+  const found = grimmer(g, budget);
+  const withOther = found ? null : grimmer(setup(settings.rounding, other), budget);
+  if (found === 'unknown' || (withOther === 'unknown' && settings.sdFormula === 'unstated')) {
+    return notChecked('GRIMMER', TOO_MANY);
   }
+  const assumption = unstated.length ? ' This assumes whole-number data.' : '';
   const example = (w: Witness) => printSd(g, w, sd.decimals + 2);
   if (found) {
     const powerless = grimmerHasNoPower(g);
@@ -409,25 +490,27 @@ function checkGrimmer(
   }
   if (last - first >= 3n) why.push(`The other ${last - first - 2n} possible totals fail as well.`);
   if (items > 1n) why.push(`Totals here are sums over all ${items} items.`);
-  if (passes(setup(settings.rounding, otherFormula(settings.sdFormula)))) {
-    why.push(formulaNote(otherFormula(settings.sdFormula)));
-  }
-  why.push(...roundingNotes(settings.rounding, (r) => passes(setup(r, settings.sdFormula))));
-  const near = nearestSds(g);
-  return {
+  const fitsOther = withOther !== null && withOther !== 'unknown';
+  if (fitsOther && settings.sdFormula === 'unstated') {
+    unstated = [...unstated, formulaUnstated(formulaNote(other))];
+  } else if (fitsOther) why.push(formulaNote(other));
+  const near = nearestSds(g, budget);
+  why.push(...roundingNotes(settings.rounding, (r) => passes(setup(r, formula), budget)));
+  const failed: Check = {
     name: 'GRIMMER',
     verdict: 'inconsistent',
-    summary: `No ${n} whole-number responses give both a mean printed as ${mean.text} and an SD printed as ${sd.text}.${assumption}`,
+    summary: `No ${n} whole-number responses give both a mean printed as ${mean.text} and an SD printed as ${sd.text}.`,
     why,
     nearest: [near.below, near.above]
       .filter((w) => w !== undefined)
       .map((w) => ({ exact: example(w), printed: printSd(g, w, sd.decimals, settings.rounding) })),
     causes: CAUSES.GRIMMER,
   };
+  return unlessUnstated(failed, unstated);
 }
 
-const passes = (g: GrimmerInput) => {
-  const w = grimmer(g);
+const passes = (g: GrimmerInput, budget: Budget) => {
+  const w = grimmer(g, budget);
   return w !== null && w !== 'unknown';
 };
 
@@ -443,8 +526,8 @@ function explainTotal(g: GrimmerInput, total: bigint): string {
     return `${start}, but ${g.n} whole numbers with this total have squares adding up to at least ${min}.`;
   }
   const rightParity: bigint[] = [];
-  for (let q = from; q <= to && rightParity.length < 2; q++) {
-    if ((q - total) % 2n === 0n && q >= min) rightParity.push(q);
+  for (let q = from > min ? from : min; q <= to && rightParity.length < 2; q++) {
+    if ((q - total) % 2n === 0n) rightParity.push(q);
   }
   if (!rightParity.length) {
     return `${start}. That leaves only ${total % 2n === 0n ? 'odd' : 'even'} sums, but the total is ${total % 2n === 0n ? 'even' : 'odd'}.`;
@@ -452,16 +535,26 @@ function explainTotal(g: GrimmerInput, total: bigint): string {
   return `${start}, but no ${g.n} whole numbers have this total and such a sum of squares.`;
 }
 
-function checkDebit(mean: Reported, sd: Reported, n: bigint, settings: Settings): Check {
-  const run = (r: Rounding, f: SdFormula) => debit(interval(mean, r), interval(sd, r), n, f);
-  const k = run(settings.rounding, settings.sdFormula);
-  if (k === 'unknown') {
-    return notChecked('DEBIT', 'Too many combinations to examine, so no verdict is given.');
+function checkDebit(
+  mean: Reported,
+  sd: Reported,
+  n: bigint,
+  settings: Settings,
+  budget: Budget,
+): Check {
+  const run = (r: Rounding, f: SdFormula) =>
+    debit(interval(mean, r), interval(sd, r), n, f, budget);
+  const formula = settings.sdFormula === 'unstated' ? 'sample' : settings.sdFormula;
+  const other = otherFormula(formula);
+  const k = run(settings.rounding, formula);
+  const withOther = k === null ? run(settings.rounding, other) : null;
+  if (k === 'unknown' || (withOther === 'unknown' && settings.sdFormula === 'unstated')) {
+    return notChecked('DEBIT', TOO_MANY);
   }
-  const g = { n, items: 1n, formula: settings.sdFormula };
+  const g = { n, items: 1n, formula };
   // For 0/1 data the sum of squares equals the sum
   const sdAt = (ones: bigint) => printSd(g, { total: ones, squares: ones }, sd.decimals + 2);
-  const formula = settings.sdFormula === 'sample' ? 'k(n - k) / (n(n - 1))' : 'k(n - k) / n^2';
+  const expression = formula === 'sample' ? 'k(n - k) / (n(n - 1))' : 'k(n - k) / n^2';
   if (k !== null) {
     return {
       name: 'DEBIT',
@@ -478,24 +571,24 @@ function checkDebit(mean: Reported, sd: Reported, n: bigint, settings: Settings)
     interval(mean, settings.rounding),
     interval(sd, settings.rounding),
     n,
-    settings.sdFormula,
+    formula,
   );
-  const fits = (r: Rounding, f: SdFormula) => typeof run(r, f) === 'bigint';
+  const fitsOther = typeof withOther === 'bigint';
+  const unstated =
+    fitsOther && settings.sdFormula === 'unstated' ? [formulaUnstated(formulaNote(other))] : [];
   const lowest = sdAt(near.lowest);
   const highest = sdAt(near.highest);
   const inGap = near.below !== undefined && near.above !== undefined;
-  return {
+  const failed: Check = {
     name: 'DEBIT',
     verdict: 'inconsistent',
     summary: `For 0/1 data with a mean printed as ${mean.text} and n = ${n}, the SD cannot be printed as ${sd.text}.`,
     why: [
       `The mean allows ${first === top ? `${first} ones` : `${first} to ${top} ones`} among ${n}.`,
-      `The SD of 0/1 data is the square root of ${formula}, which gives ${lowest === highest ? lowest : `values from ${lowest} to ${highest}`}.`,
+      `The SD of 0/1 data is the square root of ${expression}, which gives ${lowest === highest ? lowest : `values from ${lowest} to ${highest}`}.`,
       ...(inGap ? [`${sd.text} falls between two neighbouring values that can occur.`] : []),
-      ...(fits(settings.rounding, otherFormula(settings.sdFormula))
-        ? [formulaNote(otherFormula(settings.sdFormula))]
-        : []),
-      ...roundingNotes(settings.rounding, (r) => fits(r, settings.sdFormula)),
+      ...(fitsOther && !unstated.length ? [formulaNote(other)] : []),
+      ...roundingNotes(settings.rounding, (r) => typeof run(r, formula) === 'bigint'),
     ],
     nearest: [near.below, near.above]
       .filter((k) => k !== undefined)
@@ -505,9 +598,18 @@ function checkDebit(mean: Reported, sd: Reported, n: bigint, settings: Settings)
       })),
     causes: CAUSES.DEBIT,
   };
+  return unlessUnstated(failed, unstated);
 }
 
-function checkPercent(percent: Reported, n: Reported | undefined, settings: Settings): Check {
+function checkPercent(
+  percent: Reported,
+  n: Reported | undefined,
+  data: DataType | undefined,
+  settings: Settings,
+): Check {
+  if (data === 'continuous') {
+    return notChecked('Percentage', 'Marked as continuous data, so it is not a count out of n.');
+  }
   if (!n) return notChecked('Percentage', 'Add the sample size n to check this percentage.');
   const range = percentInterval(percent, settings.rounding);
   const [first, last] = totals(range, n.mag);
@@ -518,7 +620,7 @@ function checkPercent(percent: Reported, n: Reported | undefined, settings: Sett
   });
   if (first > last) {
     const nearest = neighbours(range, n.mag).map(print);
-    return {
+    const failed: Check = {
       name: 'Percentage',
       verdict: 'inconsistent',
       summary: `No whole number out of ${n.mag} is ${formatFraction(percent.mag, 10n ** BigInt(percent.decimals), percent.decimals)}%.`,
@@ -531,6 +633,8 @@ function checkPercent(percent: Reported, n: Reported | undefined, settings: Sett
       nearest,
       causes: CAUSES.Percentage,
     };
+    // Only binary data make the percentage a count of people
+    return unlessUnstated(failed, data === 'binary' ? [] : [COUNT_UNSTATED]);
   }
   const powerless = grimHasNoPower(n.mag, percent.decimals + 2);
   return {
@@ -538,7 +642,7 @@ function checkPercent(percent: Reported, n: Reported | undefined, settings: Sett
     verdict: powerless ? 'no-power' : 'consistent',
     summary: powerless
       ? `With n = ${n.mag}, every percentage with ${places(percent.decimals)} is possible, so this check cannot tell right from wrong.`
-      : `${print(first).fraction} = ${print(first).exact} matches.`,
+      : `${print(first).fraction} = ${print(first).exact} matches, taken as a count out of n.`,
     why: [],
     nearest: [],
     causes: [],
@@ -548,7 +652,7 @@ function checkPercent(percent: Reported, n: Reported | undefined, settings: Sett
 function checkP(
   v: Fields,
   test: Test | undefined,
-  tails: Tails,
+  statedTails: Tails | undefined,
   p: ReportedP | undefined,
   rounding: Rounding,
 ): Check {
@@ -565,6 +669,7 @@ function checkP(
   }
   if (test === 'F' && !df2) return notChecked('p-value', 'F needs both df1 and df2.');
 
+  const tails = statedTails ?? 'two';
   const input: PInput = {
     test,
     statistic,
@@ -594,8 +699,8 @@ function checkP(
     };
   }
 
-  const matches = (t: Tails, r: Rounding): boolean => {
-    const x = recomputeP({ ...input, tails: t }, r);
+  const matches = (t: Tails, r: Rounding, looseDf = false): boolean => {
+    const x = recomputeP({ ...input, tails: t }, r, looseDf);
     const reported = reportedRange(p, r);
     // The sign of the predicted effect is unknown, so a one-tailed p may be either tail.
     return (
@@ -612,27 +717,45 @@ function checkP(
       causes: [],
     };
   }
+
   const other: Tails = tails === 'two' ? 'one' : 'two';
-  if (directional && matches(other, rounding)) {
-    why.push(`The reported value does match a ${other}-tailed test.`);
+  const fitsOther = directional && matches(other, rounding);
+  const unstated: Unstated[] = [];
+  if (fitsOther && !statedTails) {
+    unstated.push({
+      condition: 'the test is two-tailed',
+      advice:
+        'The number of tails is not stated, and p does match a one-tailed test. Fill in tails if the paper says which it is.',
+    });
+  } else {
+    if (fitsOther) why.push(`The reported value does match a ${other}-tailed test.`);
+    const possible: Tails[] = statedTails || !directional ? [tails] : ['two', 'one'];
+    // Welch and Greenhouse-Geisser df are fractions that papers and spreadsheets shorten
+    if ((test === 't' || test === 'F') && possible.some((t) => matches(t, rounding, true))) {
+      unstated.push({
+        condition: 'the degrees of freedom are exact as printed',
+        advice:
+          'The value does fit if the degrees of freedom were rounded or cut off when printed, as happens after a Welch or Greenhouse-Geisser correction. Enter them with decimals if the paper gives any.',
+      });
+    } else if (!statedTails && directional) {
+      why.push('The number of tails is not stated, but a one-tailed test does not fit either.');
+    }
   }
+
   const [statLo, statHi] = toNumber(interval(statistic, rounding));
   const [pLo, pHi] = reportedRange(p, rounding);
   const sign = statistic.negative ? '-' : '';
-  if (
-    (test === 't' || test === 'F') &&
-    overlaps(recomputeP(input, rounding, true), reportedRange(p, rounding))
-  ) {
-    why.push('The value does fit if the degrees of freedom were rounded to whole numbers.');
-  }
   why.push(
     `${statistic.text} stands for values from ${sign}${tidy(statLo)} to ${sign}${tidy(statHi)}, and ${shown} for p-values from ${tidy(pLo)} to ${tidy(pHi)}.`,
     ...roundingNotes(rounding, (r) => matches(tails, r)),
   );
-  return {
-    ...base,
-    verdict: 'inconsistent',
-    summary: `${shown} does not agree with ${result}, which ${gives}.`,
-    causes: CAUSES['p-value'],
-  };
+  return unlessUnstated(
+    {
+      ...base,
+      verdict: 'inconsistent',
+      summary: `${shown} does not agree with ${result}, which ${gives}.`,
+      causes: CAUSES['p-value'],
+    },
+    unstated,
+  );
 }

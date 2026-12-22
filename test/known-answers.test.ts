@@ -5,7 +5,11 @@ import { interval, parseReported, type Rounding } from '../src/core/decimal.ts';
 import { achievable, debit } from '../src/core/descriptives.ts';
 
 const run = (cells: Partial<Row>, rounding: Rounding = 'either', sdFormula = 'sample' as const) =>
-  checkRow({ ...emptyRow(), ...cells }, { rounding, sdFormula });
+  // The papers state what the rows need: whole-number answers, or shares of people, and sample SDs
+  checkRow(
+    { ...emptyRow(), data: cells.percent ? 'binary' : 'integer', ...cells },
+    { rounding, sdFormula },
+  );
 const verdict = (cells: Partial<Row>, name: string, rounding?: Rounding) =>
   run(cells, rounding).checks.find((c) => c.name === name)?.verdict;
 

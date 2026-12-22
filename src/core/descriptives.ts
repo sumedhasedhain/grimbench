@@ -17,7 +17,7 @@ import {
 
 export type SdFormula = 'sample' | 'population';
 
-/** Upper limit on candidate combinations examined per value; beyond it the answer is "unknown". */
+/** Upper limit on the combinations examined per row; beyond it the answer is "unknown". */
 export const SEARCH_LIMIT = 50_000;
 export interface Budget {
   left: number;
@@ -108,8 +108,7 @@ export interface Witness {
 }
 
 /** Finds a total and a sum of squares that reproduce both values; null if none; or 'unknown'. */
-export function grimmer(g: GrimmerInput): Witness | null | 'unknown' {
-  const budget = newBudget();
+export function grimmer(g: GrimmerInput, budget: Budget = newBudget()): Witness | null | 'unknown' {
   const [first, last] = totals(g.mean, g.n * g.items);
   for (let total = first; total <= last; total++) {
     if (budget.left-- <= 0) return 'unknown';
@@ -146,8 +145,10 @@ export function printSd(
 }
 
 /** Achievable SDs closest to the reported interval from below and above, over all allowed totals. */
-export function nearestSds(g: GrimmerInput): { below?: Witness; above?: Witness } {
-  const budget = newBudget();
+export function nearestSds(
+  g: GrimmerInput,
+  budget: Budget = newBudget(),
+): { below?: Witness; above?: Witness } {
   const [first, last] = totals(g.mean, g.n * g.items);
   const out: { below?: Witness; above?: Witness } = {};
   // n Q - T^2 orders the candidates by SD without computing a square root
@@ -181,14 +182,14 @@ export function debit(
   sd: Interval,
   n: bigint,
   formula: SdFormula,
+  budget: Budget = newBudget(),
 ): bigint | null | 'unknown' {
   const [first, last] = totals(mean, n);
   const den2 = sd.den * sd.den;
   const lo = sd.lo * sd.lo * divisor(n, formula);
   const hi = sd.hi * sd.hi * divisor(n, formula);
-  let left = SEARCH_LIMIT;
   for (let k = first; k <= last && k <= n; k++) {
-    if (left-- <= 0) return 'unknown';
+    if (budget.left-- <= 0) return 'unknown';
     const v = k * (n - k) * den2;
     if ((sd.loClosed ? v >= lo : v > lo) && (sd.hiClosed ? v <= hi : v < hi)) return k;
   }

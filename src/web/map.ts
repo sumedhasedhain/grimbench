@@ -73,7 +73,8 @@ export function drawMap(checked: Checked[], rounding: Rounding): void {
     ctx.strokeStyle = '#fff';
     ctx.stroke();
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = grim.verdict === 'inconsistent' ? flag : '#0b6b57';
+    ctx.strokeStyle =
+      grim.verdict === 'inconsistent' ? flag : grim.verdict === 'depends' ? '#b87700' : '#0b6b57';
     ctx.stroke();
   }
 

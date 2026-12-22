@@ -3,10 +3,10 @@ INCONSISTENT  Row 1, Synthetic: condition A rating
         5.19 x 28 = 145.32, but whole-number values must add up to a whole number.
         Nearest possible: 5.18 (145/28 = 5.1786) or 5.21 (146/28 = 5.2143)
         Common innocent causes:
-          - The variable was measured in fractions (weight, time); if so, set data to continuous.
+          - The variable was measured in fractions, such as weight or time.
           - Some answers are missing, so this mean rests on a smaller n than the one given.
           - The score averages several items, or allows halves or other fractions.
-          - The value was rounded twice, truncated, or mistyped.
+          - The value was rounded twice, truncated, or mistyped, or a spreadsheet added a zero (5.2 became 5.20).
           - The mean is weighted or adjusted (for example, a marginal mean from a model).
     GRIMMER (not checked): Not run, because the mean itself does not fit n = 28.
 CONSISTENT    Row 2, Synthetic: condition B rating
@@ -25,11 +25,11 @@ INCONSISTENT  Row 4, Synthetic: recall errors
         The value does fit if the digits were cut off instead of rounded.
         Nearest possible: 2.04 (2.0429 before rounding) or 2.06 (2.0591 before rounding)
         Common innocent causes:
-          - The variable was measured in fractions (weight, time); if so, set data to continuous.
+          - The variable was measured in fractions, such as weight or time.
           - The SD divides by n instead of n - 1, or is really a standard error.
           - Some answers are missing, so the values rest on a smaller n than the one given.
           - The score averages several items, or allows halves or other fractions.
-          - The mean or the SD was rounded twice, truncated, or mistyped.
+          - The mean or the SD was rounded twice, truncated, or mistyped, or a spreadsheet added a zero.
 INCONSISTENT  Row 5, Synthetic: owns a pet (0/1)
     GRIM (no power): Every mean with 2 decimals is possible with 163 whole-number values, so GRIM cannot tell right from wrong here.
     DEBIT (inconsistent): For 0/1 data with a mean printed as 0.19 and n = 163, the SD cannot be printed as 0.35.
@@ -40,7 +40,7 @@ INCONSISTENT  Row 5, Synthetic: owns a pet (0/1)
           - The variable is not coded 0 and 1, or is an average over groups.
           - The SD is really a standard error, or belongs to another row.
           - Some answers are missing, so the values rest on a smaller n than the one given.
-          - The mean or the SD was rounded twice, truncated, or mistyped.
+          - The mean or the SD was rounded twice, truncated, or mistyped, or a spreadsheet added a zero.
 INCONSISTENT  Row 6, Synthetic: agreed to follow-up
     Percentage (inconsistent): No whole number out of 847 is 29.1%.
         The value does fit if the digits were cut off instead of rounded.
@@ -48,9 +48,10 @@ INCONSISTENT  Row 6, Synthetic: agreed to follow-up
         Common innocent causes:
           - Some answers are missing, so the denominator is smaller than the n given.
           - The percentage is weighted, or describes responses instead of people.
-          - The value was adjusted so that a column adds up to 100, rounded twice, or mistyped.
+          - It is a mean of individual percentages, or a proportion such as .29, and not a share of n.
+          - The value was adjusted so that a column adds up to 100, rounded twice, or mistyped, or a spreadsheet added a zero.
 CONSISTENT    Row 7, Synthetic: completed all tasks
-    Percentage (consistent): 52/64 = 81.250% matches.
+    Percentage (consistent): 52/64 = 81.250% matches, taken as a count out of n.
 CONSISTENT    Row 8, Synthetic: A versus B
     p-value (consistent): p < .001 agrees with t(53) = 3.56, which gives a two-tailed p of 0.0007804 to 0.0008048 once rounding is allowed for.
 INCONSISTENT  Row 9, Synthetic: three-group comparison
@@ -69,5 +70,5 @@ NO POWER      Row 12, Synthetic: age in years (large group)
     GRIM (no power): Every mean with 2 decimals is possible with 412 whole-number values, so GRIM cannot tell right from wrong here.
     GRIMMER (no power): With n = 412 and an SD this large, practically every SD with 2 decimals is possible, so GRIMMER cannot tell right from wrong here.
 
-12 rows, 5 inconsistent, 6 consistent, 1 without power  (rounding: up or down at 5 (permissive); SD divides by n - 1)
+12 rows, 5 inconsistent, 6 consistent, 1 without power  (rounding: up or down at 5 (permissive); SD formula not stated)
 An inconsistency is a reason to ask, not evidence of misconduct.

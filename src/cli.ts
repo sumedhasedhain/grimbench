@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, statSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { checkRow, VERDICT_LABEL, type Settings } from './core/check.ts';
+import { checkTable, VERDICT_LABEL, type Settings } from './core/check.ts';
 import { ROUNDINGS, type Rounding } from './core/decimal.ts';
 import {
   describeNearest,
@@ -21,15 +21,16 @@ Reads comma, semicolon or tab separated text; "-" reads standard input.
 
 Columns (all optional, any order, header names as given):
   label n items data mean sd percent test df1 df2 statistic tails p
-  data: integer (default), binary or continuous    test: t, F, chi2, z or r
+  data: integer, binary or continuous    test: t, F, chi2, z or r    tails: one or two
+  A row that leaves data or tails empty is never called inconsistent because of it: "depends".
 
 Options:
   --rounding <name>   ${Object.keys(ROUNDINGS).join(' | ')}   (default: either)
-  --sd <formula>      sample (n - 1, default) | population (n)
+  --sd <formula>      unstated (default) | sample (n - 1) | population (n)
   --format <name>     text (default) | csv | md
   --help              Show this help
 
-Exit status: 0 no inconsistencies, 1 at least one inconsistency, 2 unusable input or options, or
+Exit status: 0 no inconsistencies (rows that depend on missing details do not count), 1 at least one inconsistency, 2 unusable input or options, or
 cells that could not be read.
 An inconsistency is a reason to ask, not evidence of misconduct.`;
 
@@ -41,10 +42,11 @@ function text(checked: Checked[], settings: Settings): string {
     for (const e of result.errors) out.push(`    ${e.column}: ${e.message}`);
     for (const c of result.checks) {
       out.push(`    ${c.name} (${VERDICT_LABEL[c.verdict].toLowerCase()}): ${c.summary}`);
-      if (c.verdict !== 'inconsistent') continue;
+      if (c.verdict !== 'inconsistent' && c.verdict !== 'depends') continue;
       out.push(...c.why.map((w) => `        ${w}`));
       if (c.nearest.length) out.push(`        Nearest possible: ${describeNearest(c)}`);
-      out.push('        Common innocent causes:', ...c.causes.map((x) => `          - ${x}`));
+      if (c.causes.length)
+        out.push('        Common innocent causes:', ...c.causes.map((x) => `          - ${x}`));
     }
   });
   out.push('', `${summaryLine(checked)}  (${settingsText(settings)})`);
@@ -61,7 +63,7 @@ function main(): number {
     allowPositionals: true,
     options: {
       rounding: { type: 'string', default: 'either' },
-      sd: { type: 'string', default: 'sample' },
+      sd: { type: 'string', default: 'unstated' },
       format: { type: 'string', default: 'text' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -75,8 +77,8 @@ function main(): number {
   if (!Object.hasOwn(ROUNDINGS, values.rounding)) {
     throw new Error(`--rounding must be one of: ${Object.keys(ROUNDINGS).join(', ')}.`);
   }
-  if (values.sd !== 'sample' && values.sd !== 'population') {
-    throw new Error('--sd must be sample or population.');
+  if (values.sd !== 'unstated' && values.sd !== 'sample' && values.sd !== 'population') {
+    throw new Error('--sd must be unstated, sample or population.');
   }
   if (!['text', 'csv', 'md'].includes(values.format)) {
     throw new Error('--format must be text, csv or md.');
@@ -87,7 +89,8 @@ function main(): number {
   for (const note of notes) console.error(`Note: ${note}`);
 
   const settings: Settings = { rounding: values.rounding as Rounding, sdFormula: values.sd };
-  const checked = rows.map((row) => ({ row, result: checkRow(row, settings) }));
+  const results = checkTable(rows, settings);
+  const checked = rows.map((row, i) => ({ row, result: results[i]! }));
   const render = { text, csv: toCsv, md: toMarkdown }[values.format as 'text' | 'csv' | 'md'];
   process.stdout.write(render(checked, settings));
   if (checked.some((c) => c.result.overall === 'invalid')) return 2;

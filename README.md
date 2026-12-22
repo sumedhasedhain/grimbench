@@ -30,37 +30,41 @@ node dist-cli/cli.js my-table.csv --format md > note.md
 node dist-cli/cli.js my-table.csv --rounding half-even --format csv > checked.csv
 ```
 
-The exit status is 0 without inconsistencies, 1 with at least one, and 2 if something could not be read. [Real output for the example](docs/evidence/cli-output.txt).
+The exit status is 0 without inconsistencies (rows marked "Depends" do not count), 1 with at least one, and 2 if something could not be read. [Real output for the example](docs/evidence/cli-output.txt).
 
 ## The table
 
 Fill in what the paper gives; each row runs every check it has the numbers for. Paste cells into the grid, paste a whole table with **Paste or import a table**, or open a CSV or TSV file. Columns can be in any order, and common names such as `M`, `Std. Dev.` or `p-value` are recognised.
 
-| Column                            | Meaning                                                                                     |
-| --------------------------------- | ------------------------------------------------------------------------------------------- |
-| `label`                           | Your name for the row                                                                       |
-| `n`                               | Number of people behind the value                                                           |
-| `items`                           | Items averaged per person, for scales. Empty means 1                                        |
-| `data`                            | `integer` (default), `binary` for 0/1, or `continuous`, which turns the checks of means off |
-| `mean`, `sd`                      | Exactly as printed. 5.20 says more than 5.2                                                 |
-| `percent`                         | A share of n                                                                                |
-| `test`, `df1`, `df2`, `statistic` | t, F, chi2, z or r. For r, `df1` is the number of pairs minus 2                             |
-| `tails`                           | `two` (default) or `one`                                                                    |
-| `p`                               | `.032`, `< .001` or `> .05`                                                                 |
+| Column                            | Meaning                                                                                                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`                           | Your name for the row                                                                                                                                      |
+| `n`                               | Number of people behind the value                                                                                                                          |
+| `items`                           | Items averaged per person, for scales. Empty means 1                                                                                                       |
+| `data`                            | `integer`, `binary` for 0/1 or yes/no, or `continuous`, which turns the checks of means off. Needed before a mean or percentage can be called inconsistent |
+| `mean`, `sd`                      | Exactly as printed. 5.20 says more than 5.2                                                                                                                |
+| `percent`                         | A share of n                                                                                                                                               |
+| `test`, `df1`, `df2`, `statistic` | t, F, chi2, z or r. For r, `df1` is the number of pairs minus 2                                                                                            |
+| `tails`                           | `two` or `one`, if the paper says                                                                                                                          |
+| `p`                               | `.032`, `< .001` or `> .05`                                                                                                                                |
 
 | Check      | Needs                    | Question                                                              |
 | ---------- | ------------------------ | --------------------------------------------------------------------- |
 | GRIM       | n, mean                  | Can n whole numbers have this mean?                                   |
 | GRIMMER    | n, mean, sd              | Can they have this mean and this SD together?                         |
 | DEBIT      | n, mean, sd, binary data | Does the SD follow from the share of ones?                            |
-| Percentage | n, percent               | Is this a whole number out of n?                                      |
+| Percentage | n, percent, binary data  | Is this a whole number out of n?                                      |
 | p-value    | test, df, statistic, p   | Does p follow from the statistic, given that all of them are rounded? |
+
+**Depends** means that the numbers would be inconsistent only under an assumption that your row does not state: that the data are whole numbers, that a percentage counts people, that a test is two-tailed, that the SD divides by n - 1, or that whole-number degrees of freedom of a t or F test are exact. The explanation names the assumption. Such rows are not counted as inconsistent, do not change the exit status and do not appear as findings in the note for the authors.
+
+![A row without a data type: inconsistent only if these are whole-number data](docs/screenshots/depends.png)
 
 A flagged mean or percentage comes with the nearest possible values as fractions, a flagged SD with the nearest possible SDs:
 
 ![A flagged SD: for each possible total, the sum of squares would have the wrong parity](docs/screenshots/grimmer-explained.png)
 
-**Rounding** is your choice: up or down at 5 (the permissive default), half up, half to even, or truncated. If a value fails only because of a strict choice, the explanation says so. You can also choose whether SDs divide by n - 1 or n.
+**Rounding** is your choice: up or down at 5 (the permissive default), half up, half to even, or truncated. If a value fails only because of a strict choice, the explanation says so. If the paper states whether SDs divide by n - 1 or n, choose that too.
 
 **No power** means that every value would pass, so passing says nothing. With two decimals this is the case for means from 100 values on. The map shows it for all smaller sizes:
 
@@ -78,10 +82,10 @@ A printed number is kept as an integer plus its number of decimals, and turned i
 
 ## Limits
 
-- The checks assume whole-number data, or averages of whole-number items. For measurements such as weight, set `data` to `continuous`.
+- Means and SDs can be checked only for whole-number data, or averages of whole-number items. You have to say which rows are.
 - n must be the number of answers behind that very value. Missing answers are the most common reason for a false alarm.
-- Whole-number degrees of freedom are taken as exact. If a paper rounded Welch df to whole numbers, a small-sample p can be flagged; the explanation then says so.
-- Spreadsheets drop trailing zeros. 5.2 is then tested as 5.2, which is weaker but not wrong. Format cells as text to keep 5.20.
+- Spreadsheets change zeros. A dropped zero (5.20 shown as 5.2) makes a check weaker, never stricter; shortened degrees of freedom lead to "Depends". An added zero (5.2 shown as 5.20) makes it stricter and can cause a false flag. Format cells as text and compare them with the paper.
+- Commas inside numbers are refused, because 1,028 could also be two cells. A comma-separated table needs a header row.
 - The minimum and maximum of a scale are not used, so a mean of 9.00 on a 1 to 7 scale passes.
 - Weighted, adjusted or model-based means cannot be checked this way.
 - Numbers must be typed or pasted; nothing is read from a PDF.

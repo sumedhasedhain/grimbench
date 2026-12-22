@@ -4,8 +4,8 @@ Synthetic: condition B rating,27,,integer,3.85,1.41,,,,,,,
 Synthetic: mood scale (3 items),21,3,integer,3.78,0.63,,,,,,,
 Synthetic: recall errors,25,,integer,2.6,2.05,,,,,,,
 Synthetic: owns a pet (0/1),163,,binary,0.19,0.35,,,,,,,
-Synthetic: agreed to follow-up,847,,,,,29.1%,,,,,,
-Synthetic: completed all tasks,64,,,,,81.3%,,,,,,
+Synthetic: agreed to follow-up,847,,binary,,,29.1%,,,,,,
+Synthetic: completed all tasks,64,,binary,,,81.3%,,,,,,
 Synthetic: A versus B,,,,,,,t,53,,3.56,two,< .001
 Synthetic: three-group comparison,,,,,,,F,2,61,2.41,,.041
 Synthetic: choice by group,,,,,,,chi2,1,,4.02,,.045
