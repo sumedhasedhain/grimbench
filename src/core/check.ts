@@ -331,7 +331,7 @@ function unlessUnstated(check: Check, unstated: Unstated[]): Check {
 const DATA_UNSTATED: Unstated = {
   condition: 'these are whole-number data',
   advice:
-    'The data type is not stated. Set data to integer if every single value is a whole number, or to continuous for measurements such as weight or time.',
+    'The data type is not stated. Set data to integer if every single value is a whole number (and fill in items if the score averages several), or to continuous for measurements such as weight or time.',
 };
 const COUNT_UNSTATED: Unstated = {
   condition: 'this is a count out of n',

@@ -28,11 +28,20 @@ describe('commas in tables (B1)', () => {
     ['a row with a split thousands group', 'n,mean,sd\n1,028,5.19'],
     ['a short row that may be a split number', 'n,mean,sd\n1,234'],
     ['a decimal comma', 'n,mean\n28,5,19'],
+    ['a second half that starts with 0', 'test,df1,statistic,p\nt,20,2,03'],
+    ['a decimal comma in a short row', 'n,mean,sd,data\n28,5,19'],
   ])('refuses %s', (_, text) => expect(() => parseTable(text)).toThrow(/comma/));
   it('mentions neighbouring cells that could be one number', () => {
     const { rows, notes } = parseTable('test,df1,df2\nF,2,120');
     expect(rows[0]).toMatchObject({ df1: '2', df2: '120' });
     expect(notes.join()).toContain('"2,120" was read as two cells');
+  });
+  it.each([
+    ['n,mean,sd\n28,5,19', '5,19'],
+    ['label,percent,n,data\nA,29,1,binary', '29,1'],
+    ['test,df1,statistic,p\nt,20,2,30', '2,30'],
+  ])('mentions a possible decimal comma in %j', (text, joined) => {
+    expect(parseTable(text).notes.join()).toContain(`"${joined}" was read as two cells`);
   });
   it('splits on tabs or semicolons without touching commas', () => {
     expect(parseTable('n\tmean\n1,028\t5.19').rows[0]).toMatchObject({ n: '1,028', mean: '5.19' });
@@ -120,6 +129,16 @@ describe('unstated data type (M1)', () => {
     expect(run({ n: '28', mean: '72.35', data: 'integer' }).overall).toBe('inconsistent');
     expect(run({ n: '28', mean: '72.35', data: 'continuous' }).overall).toBe('not-checked');
   });
+});
+
+it('a row flagged for its p-value does not present its unconfirmed mean as a finding', () => {
+  const rows = check('n,mean,test,df1,df2,statistic,p\n28,5.19,F,2,61,2.41,.041');
+  expect(rows[0]!.result.checks.map((c) => c.verdict)).toContain('depends');
+  const note = toMarkdown(rows, DEFAULTS);
+  expect(note).toContain('## Row 1');
+  expect(note).toContain('.041');
+  expect(note).not.toMatch(/\*\*GRIM|145\/28/);
+  expect(toCsv(rows, DEFAULTS)).toMatch(/Inconsistent only if these are whole-number data/);
 });
 
 describe('unstated number of tails (M2)', () => {

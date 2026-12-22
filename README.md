@@ -82,6 +82,8 @@ A printed number is kept as an integer plus its number of decimals, and turned i
 
 ## Limits
 
+- An empty `items` means 1. For the average of several items, fill it in, or a correct mean can be flagged.
+- Digits are taken as rounded, as in the published tests. If they were cut off, a correct value can be flagged; the explanation says when cutting off would fit.
 - Means and SDs can be checked only for whole-number data, or averages of whole-number items. You have to say which rows are.
 - n must be the number of answers behind that very value. Missing answers are the most common reason for a false alarm.
 - Spreadsheets change zeros. A dropped zero (5.20 shown as 5.2) makes a check weaker, never stricter; shortened degrees of freedom lead to "Depends". An added zero (5.2 shown as 5.20) makes it stricter and can cause a false flag. Format cells as text and compare them with the paper.

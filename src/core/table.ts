@@ -109,12 +109,13 @@ const NUMERIC: ReadonlySet<Column> = new Set<Column>([
   'df2',
   'statistic',
 ]);
+const WITH_FRACTION: ReadonlySet<Column> = new Set<Column>(['mean', 'sd', 'percent', 'statistic']);
 const COMMA_HELP =
   'A comma may be part of a number there. Put such cells in quotes, write numbers without commas, or use tabs or semicolons between cells.';
 
 /**
- * In a comma-separated table, "1,028" may be one number or two cells. Refuses rows where the cells
- * show that a number was split, and describes neighbours that look like one number but fit the header.
+ * In a comma-separated table, "1,028" or "5,19" may be one number or two cells. Refuses rows whose
+ * width differs from the header, and describes neighbours that look like one number but fit it.
  */
 function checkCommas(grid: string[][], order: (Column | undefined)[]): string[] {
   let example: string | undefined;
@@ -123,20 +124,28 @@ function checkCommas(grid: string[][], order: (Column | undefined)[]): string[] 
     let joined = false;
     cells.forEach((cell, k) => {
       const column = order[k];
-      if (!column || !NUMERIC.has(column) || k === 0) return;
+      const previous = order[k - 1];
+      // An unknown column may hold the second half of a number just as well
+      if (k === 0 || (column && !NUMERIC.has(column) && column !== 'p')) return;
       if (/^0\d+$/.test(cell)) {
         throw new Error(
           `Row ${i + 1} has a cell "${clip(cell)}" that starts with 0. ${COMMA_HELP}`,
         );
       }
       const before = cells[k - 1]!;
-      if (/^\d{3}(\.\d+)?$/.test(cell) && /^[+-]?\d{1,3}$/.test(before)) {
+      const thousands = /^\d{3}(\.\d+)?$/.test(cell) && /^[+-]?\d{1,3}$/.test(before);
+      const decimals =
+        previous &&
+        WITH_FRACTION.has(previous) &&
+        /^\d+%?$/.test(cell) &&
+        /^[+-]?\d+$/.test(before);
+      if (thousands || decimals) {
         joined = true;
         example ??= `Row ${i + 1}: "${before},${cell}"`;
       }
     });
     if (joined) count++;
-    if (cells.length > order.length || (joined && cells.length < order.length)) {
+    if (cells.length !== order.length) {
       throw new Error(
         `Row ${i + 1} has ${cells.length} cells, but the header has ${order.length}. ${COMMA_HELP}`,
       );
