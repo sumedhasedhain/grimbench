@@ -33,6 +33,7 @@ const columnFor = (header: string) =>
 
 export interface ParsedTable {
   rows: Row[];
+  hasHeader: boolean;
   /** Things the reader should know about how the text was understood */
   notes: string[];
 }
@@ -122,5 +123,5 @@ export function parseTable(input: string): ParsedTable {
     });
     return row;
   });
-  return { rows, notes };
+  return { rows, hasHeader, notes };
 }

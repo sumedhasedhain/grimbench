@@ -398,7 +398,7 @@ function checkGrimmer(
 
   const what = items > 1n ? 'item totals per person' : 'values';
   const why = [
-    `The ${what} are whole numbers, so their squares add up to a whole number, which is odd or even together with the total.`,
+    `The ${what} are whole numbers, so their squares also add up to a whole number, and that sum is odd exactly when the total is odd.`,
   ];
   const [first, last] = totals(g.mean, n * items);
   for (let total = first; total <= last && total < first + 3n; total++) {

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Check whether reported means, SDs, percentages and p-values are arithmetically possible."
+    />
+    <title>grimbench: are these reported numbers possible?</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/web/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>grimbench</h1>
+      <p>
+        Type or paste the numbers a paper reports. Each row is checked as you go, in this browser;
+        nothing is uploaded or stored.
+      </p>
+    </header>
+    <main>
+      <div class="toolbar">
+        <button type="button" id="open-import" class="primary">Paste or import a table</button>
+        <button type="button" id="example">Load the example</button>
+        <button type="button" id="clear">Clear</button>
+        <span class="spacer"></span>
+        <label>
+          Rounding
+          <select id="rounding"></select>
+        </label>
+        <label>
+          SD divides by
+          <select id="sd-formula">
+            <option value="sample">n - 1 (sample)</option>
+            <option value="population">n (population)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="grid-wrap" id="grid-wrap" role="region" aria-label="Reported values" tabindex="0">
+        <table id="grid"></table>
+      </div>
+
+      <div class="below-grid">
+        <p id="summary" role="status"></p>
+        <button type="button" id="save-md">Save reviewer note (.md)</button>
+        <button type="button" id="save-csv">Save annotated table (.csv)</button>
+      </div>
+      <p id="notes" role="status" class="notes"></p>
+
+      <div class="panes">
+        <section id="detail" aria-label="Explanation of the selected row"></section>
+
+        <section id="map-pane" aria-labelledby="map-title">
+          <h2 id="map-title">Which means can occur?</h2>
+          <p>
+            For whole-number data and two decimals. Dark cells are impossible endings. From 100
+            values on, everything is possible and GRIM has no power.
+          </p>
+          <div class="map-frame">
+            <span class="axis-y" aria-hidden="true">ending .00 to .99</span>
+            <canvas id="map" width="400" height="400" aria-hidden="true"></canvas>
+            <span class="axis-x" aria-hidden="true">n x items, 1 to 100</span>
+          </div>
+          <div class="lookup">
+            <label>
+              n x items
+              <input id="map-n" type="number" min="1" max="100" value="28" />
+            </label>
+            <label>
+              Ending
+              <input id="map-ending" type="number" min="0" max="99" value="19" />
+            </label>
+            <output id="map-out" for="map-n map-ending"></output>
+          </div>
+          <p class="key" id="map-key"></p>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>
+        An inconsistency is a reason to ask, not evidence of misconduct. Missing answers, typing
+        errors and rounding are common causes. Methods: GRIM (Brown &amp; Heathers, 2017), GRIMMER
+        (Anaya, 2016; Allard, 2018), DEBIT (Heathers &amp; Brown, 2019).
+      </p>
+    </footer>
+
+    <dialog id="import" aria-labelledby="import-title">
+      <form method="dialog">
+        <h2 id="import-title">Paste or import a table</h2>
+        <p id="import-help">
+          Copy cells from a spreadsheet, with their header row, or choose a CSV file. Columns may be
+          in any order: label, n, items, data, mean, sd, percent, test, df1, df2, statistic, tails,
+          p.
+        </p>
+        <p>Format cells as text first, so that 5.20 does not turn into 5.2.</p>
+        <label for="import-text">Table</label>
+        <textarea
+          id="import-text"
+          rows="9"
+          spellcheck="false"
+          aria-describedby="import-help"
+          placeholder="label&#9;n&#9;mean&#9;sd"
+        ></textarea>
+        <label for="import-file">Or a CSV or TSV file</label>
+        <input id="import-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" />
+        <p id="import-error" role="alert"></p>
+        <div class="actions">
+          <button type="button" id="import-replace" class="primary">Replace the table</button>
+          <button type="button" id="import-add">Add below</button>
+          <button type="submit">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/web/main.ts"></script>
+  </body>
+</html>
