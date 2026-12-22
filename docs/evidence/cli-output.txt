@@ -1,0 +1,71 @@
+INCONSISTENT  Row 1, Synthetic: condition A rating
+    GRIM (inconsistent): No total of 28 whole-number values gives a mean printed as 5.19.
+        5.19 x 28 = 145.32, but whole-number values must add up to a whole number.
+        Nearest possible: 5.18 (145/28 = 5.1786) or 5.21 (146/28 = 5.2143)
+        Common innocent causes:
+          - Some answers are missing, so this mean rests on a smaller n than the one given.
+          - The score averages several items, or allows halves or other fractions.
+          - The value was rounded twice, truncated, or mistyped.
+          - The mean is weighted or adjusted (for example, a marginal mean from a model).
+    GRIMMER (not checked): Not run, because the mean itself does not fit n = 28.
+CONSISTENT    Row 2, Synthetic: condition B rating
+    GRIM (consistent): 3.85 is possible with 27 whole-number values: for example 104/27 = 3.8519.
+    GRIMMER (consistent): An SD of 1.41 is possible with this mean: for example, a total of 104 and a sum of squares of 452 give 1.4061.
+CONSISTENT    Row 3, Synthetic: mood scale (3 items)
+    GRIM (consistent): 3.78 is possible with 63 whole-number values (21 people x 3 items): for example 238/63 = 3.7778.
+    GRIMMER (no power): With n = 21 and an SD this large, practically every SD with 2 decimals is possible, so GRIMMER cannot tell right from wrong here.
+INCONSISTENT  Row 4, Synthetic: recall errors
+    GRIM (no power): Every mean with 1 decimal is possible with 25 whole-number values, so GRIM cannot tell right from wrong here.
+    GRIMMER (inconsistent): No 25 whole-number responses give both a mean printed as 2.6 and an SD printed as 2.05.
+        The values are whole numbers, so their squares also add up to a whole number, and that sum is odd exactly when the total is odd.
+        Total 64: the squares would have to add up to between 264.21 and 265.19. That leaves only odd sums, but the total is even.
+        Total 65: the squares would have to add up to between 269.37 and 270.35. That leaves only even sums, but the total is odd.
+        Total 66: the squares would have to add up to between 274.61 and 275.59. That leaves only odd sums, but the total is even.
+        The value does fit if the digits were cut off instead of rounded.
+        Nearest possible: 2.04 (2.0429 before rounding) or 2.06 (2.0591 before rounding)
+        Common innocent causes:
+          - The SD divides by n instead of n - 1, or is really a standard error.
+          - Some answers are missing, so the values rest on a smaller n than the one given.
+          - The score averages several items, or allows halves or other fractions.
+          - The mean or the SD was rounded twice, truncated, or mistyped.
+INCONSISTENT  Row 5, Synthetic: owns a pet (0/1)
+    GRIM (no power): Every mean with 2 decimals is possible with 163 whole-number values, so GRIM cannot tell right from wrong here.
+    DEBIT (inconsistent): For 0/1 data with a mean printed as 0.19 and n = 163, the SD cannot be printed as 0.35.
+        The mean allows 31 ones among 163.
+        The SD of 0/1 data is the square root of k(n - k) / (n(n - 1)), which gives 0.3937.
+        Nearest possible: 0.39 (0.3937 before rounding)
+        Common innocent causes:
+          - The variable is not coded 0 and 1, or is an average over groups.
+          - The SD is really a standard error, or belongs to another row.
+          - Some answers are missing, so the values rest on a smaller n than the one given.
+          - The mean or the SD was rounded twice, truncated, or mistyped.
+INCONSISTENT  Row 6, Synthetic: agreed to follow-up
+    Percentage (inconsistent): No whole number out of 847 is 29.1%.
+        The value does fit if the digits were cut off instead of rounded.
+        Nearest possible: 29.0% (246/847 = 29.044%) or 29.2% (247/847 = 29.162%)
+        Common innocent causes:
+          - Some answers are missing, so the denominator is smaller than the n given.
+          - The percentage is weighted, or describes responses instead of people.
+          - The value was adjusted so that a column adds up to 100, rounded twice, or mistyped.
+CONSISTENT    Row 7, Synthetic: completed all tasks
+    Percentage (consistent): 52/64 = 81.250% matches.
+CONSISTENT    Row 8, Synthetic: A versus B
+    p-value (consistent): p < .001 agrees with t(53) = 3.56, which gives a two-tailed p of 0.0007804 to 0.0008048 once rounding is allowed for.
+INCONSISTENT  Row 9, Synthetic: three-group comparison
+    p-value (inconsistent): p = .041 does not agree with F(2, 61) = 2.41, which gives a p of 0.09787 to 0.09878 once rounding is allowed for.
+        2.41 stands for values from 2.405 to 2.415, and p = .041 for p-values from 0.0405 to 0.0415.
+        Common innocent causes:
+          - The p-value is one-tailed, or corrected for multiple comparisons.
+          - The degrees of freedom were corrected (Welch, Greenhouse-Geisser) but printed uncorrected.
+          - The statistic, the degrees of freedom or p was rounded early, truncated, or mistyped.
+          - The p-value comes from another method, such as an exact or permutation test.
+CONSISTENT    Row 10, Synthetic: choice by group
+    p-value (consistent): p = .045 agrees with chi2(1) = 4.02, which gives a p of 0.04483 to 0.04510 once rounding is allowed for.
+CONSISTENT    Row 11, Synthetic: age and score
+    p-value (consistent): p = .04 agrees with r(98) = .21, which gives a two-tailed p of 0.03170 to 0.04076 once rounding is allowed for.
+NO POWER      Row 12, Synthetic: age in years (large group)
+    GRIM (no power): Every mean with 2 decimals is possible with 412 whole-number values, so GRIM cannot tell right from wrong here.
+    GRIMMER (no power): With n = 412 and an SD this large, practically every SD with 2 decimals is possible, so GRIMMER cannot tell right from wrong here.
+
+12 rows, 5 inconsistent, 6 consistent, 1 without power  (rounding: up or down at 5 (permissive); SD divides by n - 1)
+An inconsistency is a reason to ask, not evidence of misconduct.
