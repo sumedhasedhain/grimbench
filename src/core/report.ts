@@ -98,7 +98,9 @@ const md = (s: string) =>
   s.replace(/[\\`*_{}[\]<>#|~!&]/g, (c) => (c === '<' ? '&lt;' : c === '&' ? '&amp;' : `\\${c}`));
 
 export function rowName(row: Row, index: number): string {
-  return row.label.trim() ? `Row ${index + 1}, ${row.label.trim()}` : `Row ${index + 1}`;
+  // One line, so that a label cannot imitate another heading or result
+  const label = row.label.replace(/\s+/g, ' ').trim();
+  return label ? `Row ${index + 1}, ${label}` : `Row ${index + 1}`;
 }
 
 export function toMarkdown(checked: Checked[], settings: Settings): string {

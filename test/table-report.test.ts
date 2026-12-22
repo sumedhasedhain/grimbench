@@ -28,6 +28,10 @@ describe('reading tables', () => {
     expect(bare.notes[0]).toContain('No header row');
     expect(bare.rows[0]).toMatchObject({ label: 'A', n: '28', mean: '5.19' });
   });
+  it('says when means will be taken as whole-number data', () => {
+    expect(parseTable('mean,n\n1.0,4').notes.join()).toContain('1 mean has no data type');
+    expect(parseTable('mean,n,data\n1.0,4,integer').notes).toEqual([]);
+  });
   it('reports extra cells', () => {
     expect(parseTable('mean,n\n1.0,4\n1,234.5,4').notes.join()).toContain('Row 2 has more cells');
   });
@@ -62,6 +66,10 @@ describe('exports', () => {
     expect(note).toContain('Common innocent causes');
     expect(note).toContain('2 rows, 1 inconsistent, 1 consistent');
     expect(note).not.toMatch(/fraud|fabricat|suspicious|wrongdoing/i);
+  });
+  it('keeps a label with line breaks on one line', () => {
+    const note = toMarkdown(check('label,mean,n\n"a\n## Row 9",5.19,28'), DEFAULTS);
+    expect(note).toContain('## Row 1, a \\#\\# Row 9');
   });
   it('Markdown says so when nothing was found', () => {
     expect(toMarkdown(check('mean,n\n5.18,28'), DEFAULTS)).toContain(

@@ -4,7 +4,7 @@ import { clip } from './decimal.ts';
 
 export const MAX_ROWS = 1000;
 export const MAX_BYTES = 1_000_000;
-const MAX_CELL = 200;
+export const MAX_CELL = 200;
 
 const ALIASES: Record<Column, string[]> = {
   label: ['label', 'variable', 'measure', 'name', 'row', 'description'],
@@ -123,5 +123,11 @@ export function parseTable(input: string): ParsedTable {
     });
     return row;
   });
+  const assumed = rows.filter((r) => r.mean && !r.data).length;
+  if (assumed) {
+    notes.push(
+      `${assumed} ${assumed === 1 ? 'mean has' : 'means have'} no data type and will be checked as whole-number data. Set data to continuous for measurements such as weight or time.`,
+    );
+  }
   return { rows, hasHeader, notes };
 }

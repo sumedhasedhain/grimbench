@@ -80,6 +80,7 @@ A printed number is kept as an integer plus its number of decimals, and turned i
 
 - The checks assume whole-number data, or averages of whole-number items. For measurements such as weight, set `data` to `continuous`.
 - n must be the number of answers behind that very value. Missing answers are the most common reason for a false alarm.
+- Whole-number degrees of freedom are taken as exact. If a paper rounded Welch df to whole numbers, a small-sample p can be flagged; the explanation then says so.
 - Spreadsheets drop trailing zeros. 5.2 is then tested as 5.2, which is weaker but not wrong. Format cells as text to keep 5.20.
 - The minimum and maximum of a scale are not used, so a mean of 9.00 on a 1 to 7 scale passes.
 - Weighted, adjusted or model-based means cannot be checked this way.

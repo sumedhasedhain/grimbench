@@ -11,7 +11,14 @@ import {
 } from '../core/check.ts';
 import { ROUNDINGS, type Rounding } from '../core/decimal.ts';
 import { summaryLine, toCsv, toMarkdown, type Checked } from '../core/report.ts';
-import { guessDelimiter, MAX_BYTES, MAX_ROWS, parseTable, splitCells } from '../core/table.ts';
+import {
+  guessDelimiter,
+  MAX_BYTES,
+  MAX_CELL,
+  MAX_ROWS,
+  parseTable,
+  splitCells,
+} from '../core/table.ts';
 import { renderDetail } from './detail.ts';
 import { $, download, h } from './dom.ts';
 import { drawMap, pointMapAt, setupMap } from './map.ts';
@@ -173,7 +180,9 @@ function pasteCells(event: ClipboardEvent, i: number, column: Column): void {
       const grid = splitCells(text, guessDelimiter(text));
       incoming = grid.map((cells) =>
         Object.fromEntries(
-          cells.slice(0, COLUMNS.length - start).map((c, k) => [COLUMNS[start + k], c]),
+          cells
+            .slice(0, COLUMNS.length - start)
+            .map((c, k) => [COLUMNS[start + k], c.slice(0, MAX_CELL)]),
         ),
       );
       const lost = grid.some((cells) => cells.slice(COLUMNS.length - start).some(Boolean));

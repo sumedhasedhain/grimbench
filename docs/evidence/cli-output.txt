@@ -3,6 +3,7 @@ INCONSISTENT  Row 1, Synthetic: condition A rating
         5.19 x 28 = 145.32, but whole-number values must add up to a whole number.
         Nearest possible: 5.18 (145/28 = 5.1786) or 5.21 (146/28 = 5.2143)
         Common innocent causes:
+          - The variable was measured in fractions (weight, time); if so, set data to continuous.
           - Some answers are missing, so this mean rests on a smaller n than the one given.
           - The score averages several items, or allows halves or other fractions.
           - The value was rounded twice, truncated, or mistyped.
@@ -24,6 +25,7 @@ INCONSISTENT  Row 4, Synthetic: recall errors
         The value does fit if the digits were cut off instead of rounded.
         Nearest possible: 2.04 (2.0429 before rounding) or 2.06 (2.0591 before rounding)
         Common innocent causes:
+          - The variable was measured in fractions (weight, time); if so, set data to continuous.
           - The SD divides by n instead of n - 1, or is really a standard error.
           - Some answers are missing, so the values rest on a smaller n than the one given.
           - The score averages several items, or allows halves or other fractions.
@@ -56,7 +58,7 @@ INCONSISTENT  Row 9, Synthetic: three-group comparison
         2.41 stands for values from 2.405 to 2.415, and p = .041 for p-values from 0.0405 to 0.0415.
         Common innocent causes:
           - The p-value is one-tailed, or corrected for multiple comparisons.
-          - The degrees of freedom were corrected (Welch, Greenhouse-Geisser) but printed uncorrected.
+          - The degrees of freedom were corrected (Welch, Greenhouse-Geisser) but printed uncorrected or as whole numbers.
           - The statistic, the degrees of freedom or p was rounded early, truncated, or mistyped.
           - The p-value comes from another method, such as an exact or permutation test.
 CONSISTENT    Row 10, Synthetic: choice by group

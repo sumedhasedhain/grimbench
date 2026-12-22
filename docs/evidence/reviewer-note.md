@@ -11,7 +11,7 @@ Reported: n 28, data integer, mean 5.19, sd 1.34
 - **GRIM.** No total of 28 whole-number values gives a mean printed as 5.19.
   - 5.19 x 28 = 145.32, but whole-number values must add up to a whole number.
   - Nearest possible: 5.18 (145/28 = 5.1786) or 5.21 (146/28 = 5.2143).
-  - Common innocent causes: Some answers are missing, so this mean rests on a smaller n than the one given. The score averages several items, or allows halves or other fractions. The value was rounded twice, truncated, or mistyped. The mean is weighted or adjusted (for example, a marginal mean from a model).
+  - Common innocent causes: The variable was measured in fractions (weight, time); if so, set data to continuous. Some answers are missing, so this mean rests on a smaller n than the one given. The score averages several items, or allows halves or other fractions. The value was rounded twice, truncated, or mistyped. The mean is weighted or adjusted (for example, a marginal mean from a model).
 
 ## Row 4, Synthetic: recall errors
 
@@ -24,7 +24,7 @@ Reported: n 25, data integer, mean 2.6, sd 2.05
   - Total 66: the squares would have to add up to between 274.61 and 275.59. That leaves only odd sums, but the total is even.
   - The value does fit if the digits were cut off instead of rounded.
   - Nearest possible: 2.04 (2.0429 before rounding) or 2.06 (2.0591 before rounding).
-  - Common innocent causes: The SD divides by n instead of n - 1, or is really a standard error. Some answers are missing, so the values rest on a smaller n than the one given. The score averages several items, or allows halves or other fractions. The mean or the SD was rounded twice, truncated, or mistyped.
+  - Common innocent causes: The variable was measured in fractions (weight, time); if so, set data to continuous. The SD divides by n instead of n - 1, or is really a standard error. Some answers are missing, so the values rest on a smaller n than the one given. The score averages several items, or allows halves or other fractions. The mean or the SD was rounded twice, truncated, or mistyped.
 
 ## Row 5, Synthetic: owns a pet (0/1)
 
@@ -51,7 +51,7 @@ Reported: test F, df1 2, df2 61, statistic 2.41, p .041
 
 - **p-value.** p = .041 does not agree with F(2, 61) = 2.41, which gives a p of 0.09787 to 0.09878 once rounding is allowed for.
   - 2.41 stands for values from 2.405 to 2.415, and p = .041 for p-values from 0.0405 to 0.0415.
-  - Common innocent causes: The p-value is one-tailed, or corrected for multiple comparisons. The degrees of freedom were corrected (Welch, Greenhouse-Geisser) but printed uncorrected. The statistic, the degrees of freedom or p was rounded early, truncated, or mistyped. The p-value comes from another method, such as an exact or permutation test.
+  - Common innocent causes: The p-value is one-tailed, or corrected for multiple comparisons. The degrees of freedom were corrected (Welch, Greenhouse-Geisser) but printed uncorrected or as whole numbers. The statistic, the degrees of freedom or p was rounded early, truncated, or mistyped. The p-value comes from another method, such as an exact or permutation test.
 
 ## Questions for the authors
 

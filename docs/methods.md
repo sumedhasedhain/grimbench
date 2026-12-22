@@ -73,7 +73,7 @@ Known answers: Table 1 (N = 163), 127 of 280, Figure 1 (15 of 100), and the rang
 
 ## p-values
 
-The printed statistic stands for an interval, so it gives a range of p-values. A result is flagged only if that range and the interval of the reported p do not touch. Degrees of freedom printed with decimals are treated as rounded too and sampled at five points. A tolerance of 1e-8 (relative) can only prevent flags. For one-tailed t, z and r, either tail is accepted, because the predicted direction is unknown. F and chi-square always use the upper tail. For r, df1 is the number of pairs minus 2.
+The printed statistic stands for an interval, so it gives a range of p-values. A result is flagged only if that range and the interval of the reported p do not touch. Degrees of freedom printed with decimals are treated as rounded too and sampled at five points. A tolerance of 1e-8 (relative) can only prevent flags. Whole-number degrees of freedom are taken as exact. If a flagged t or F would fit with df that were rounded to whole numbers (some papers print Welch's 4.6 as 5), the explanation says so. For one-tailed t, z and r, either tail is accepted, because the predicted direction is unknown. F and chi-square always use the upper tail. For r, df1 is the number of pairs minus 2.
 
 Formulas, from the [NIST Digital Library of Mathematical Functions](https://dlmf.nist.gov/):
 

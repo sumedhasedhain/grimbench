@@ -18,7 +18,8 @@ import {
   neighbours,
   percentInterval,
   printFraction,
-  sdOf,
+  nearestCounts,
+  printSd,
   squaresRange,
   totals,
   type GrimmerInput,
@@ -108,12 +109,14 @@ const MAX_ITEMS = 1000;
 
 export const CAUSES: Record<CheckName, string[]> = {
   GRIM: [
+    'The variable was measured in fractions (weight, time); if so, set data to continuous.',
     'Some answers are missing, so this mean rests on a smaller n than the one given.',
     'The score averages several items, or allows halves or other fractions.',
     'The value was rounded twice, truncated, or mistyped.',
     'The mean is weighted or adjusted (for example, a marginal mean from a model).',
   ],
   GRIMMER: [
+    'The variable was measured in fractions (weight, time); if so, set data to continuous.',
     'The SD divides by n instead of n - 1, or is really a standard error.',
     'Some answers are missing, so the values rest on a smaller n than the one given.',
     'The score averages several items, or allows halves or other fractions.',
@@ -132,7 +135,7 @@ export const CAUSES: Record<CheckName, string[]> = {
   ],
   'p-value': [
     'The p-value is one-tailed, or corrected for multiple comparisons.',
-    'The degrees of freedom were corrected (Welch, Greenhouse-Geisser) but printed uncorrected.',
+    'The degrees of freedom were corrected (Welch, Greenhouse-Geisser) but printed uncorrected or as whole numbers.',
     'The statistic, the degrees of freedom or p was rounded early, truncated, or mistyped.',
     'The p-value comes from another method, such as an exact or permutation test.',
   ],
@@ -381,7 +384,7 @@ function checkGrimmer(
   if (found === 'unknown') {
     return notChecked('GRIMMER', 'Too many combinations to examine, so no verdict is given.');
   }
-  const example = (w: Witness) => sdOf(g, w).toFixed(sd.decimals + 2);
+  const example = (w: Witness) => printSd(g, w, sd.decimals + 2);
   if (found) {
     const powerless = grimmerHasNoPower(g);
     return {
@@ -418,7 +421,7 @@ function checkGrimmer(
     why,
     nearest: [near.below, near.above]
       .filter((w) => w !== undefined)
-      .map((w) => ({ exact: example(w), printed: sdOf(g, w).toFixed(sd.decimals) })),
+      .map((w) => ({ exact: example(w), printed: printSd(g, w, sd.decimals, settings.rounding) })),
     causes: CAUSES.GRIMMER,
   };
 }
@@ -457,13 +460,13 @@ function checkDebit(mean: Reported, sd: Reported, n: bigint, settings: Settings)
   }
   const g = { n, items: 1n, formula: settings.sdFormula };
   // For 0/1 data the sum of squares equals the sum
-  const sdAt = (ones: bigint) => sdOf(g, { total: ones, squares: ones });
+  const sdAt = (ones: bigint) => printSd(g, { total: ones, squares: ones }, sd.decimals + 2);
   const formula = settings.sdFormula === 'sample' ? 'k(n - k) / (n(n - 1))' : 'k(n - k) / n^2';
   if (k !== null) {
     return {
       name: 'DEBIT',
       verdict: 'consistent',
-      summary: `${k} ones among ${n} give an SD of ${sdAt(k).toFixed(sd.decimals + 2)}, which matches ${sd.text}.`,
+      summary: `${k} ones among ${n} give an SD of ${sdAt(k)}, which matches ${sd.text}.`,
       why: [],
       nearest: [],
       causes: [],
@@ -471,31 +474,35 @@ function checkDebit(mean: Reported, sd: Reported, n: bigint, settings: Settings)
   }
   const [first, last] = totals(interval(mean, settings.rounding), n);
   const top = last < n ? last : n;
-  const sds = [sdAt(first), sdAt(top)];
-  const half = n / 2n;
-  if (first < half && top > half) sds.push(sdAt(half));
-  const target = Number(sd.text);
-  const fits = (r: Rounding, f: SdFormula) => typeof run(r, f) === 'bigint';
-  const ends = [...new Set([Math.min(...sds), Math.max(...sds)])].sort(
-    (a, b) => Math.abs(a - target) - Math.abs(b - target),
+  const near = nearestCounts(
+    interval(mean, settings.rounding),
+    interval(sd, settings.rounding),
+    n,
+    settings.sdFormula,
   );
-  const lowest = Math.min(...sds).toFixed(sd.decimals + 2);
-  const highest = Math.max(...sds).toFixed(sd.decimals + 2);
+  const fits = (r: Rounding, f: SdFormula) => typeof run(r, f) === 'bigint';
+  const lowest = sdAt(near.lowest);
+  const highest = sdAt(near.highest);
+  const inGap = near.below !== undefined && near.above !== undefined;
   return {
     name: 'DEBIT',
     verdict: 'inconsistent',
     summary: `For 0/1 data with a mean printed as ${mean.text} and n = ${n}, the SD cannot be printed as ${sd.text}.`,
     why: [
       `The mean allows ${first === top ? `${first} ones` : `${first} to ${top} ones`} among ${n}.`,
-      `The SD of 0/1 data is the square root of ${formula}, which gives ${lowest === highest ? lowest : `${lowest} to ${highest}`}.`,
+      `The SD of 0/1 data is the square root of ${formula}, which gives ${lowest === highest ? lowest : `values from ${lowest} to ${highest}`}.`,
+      ...(inGap ? [`${sd.text} falls between two neighbouring values that can occur.`] : []),
       ...(fits(settings.rounding, otherFormula(settings.sdFormula))
         ? [formulaNote(otherFormula(settings.sdFormula))]
         : []),
       ...roundingNotes(settings.rounding, (r) => fits(r, settings.sdFormula)),
     ],
-    nearest: ends
-      .slice(0, 1)
-      .map((x) => ({ exact: x.toFixed(sd.decimals + 2), printed: x.toFixed(sd.decimals) })),
+    nearest: [near.below, near.above]
+      .filter((k) => k !== undefined)
+      .map((k) => ({
+        exact: sdAt(k),
+        printed: printSd(g, { total: k, squares: k }, sd.decimals, settings.rounding),
+      })),
     causes: CAUSES.DEBIT,
   };
 }
@@ -612,6 +619,12 @@ function checkP(
   const [statLo, statHi] = toNumber(interval(statistic, rounding));
   const [pLo, pHi] = reportedRange(p, rounding);
   const sign = statistic.negative ? '-' : '';
+  if (
+    (test === 't' || test === 'F') &&
+    overlaps(recomputeP(input, rounding, true), reportedRange(p, rounding))
+  ) {
+    why.push('The value does fit if the degrees of freedom were rounded to whole numbers.');
+  }
   why.push(
     `${statistic.text} stands for values from ${sign}${tidy(statLo)} to ${sign}${tidy(statHi)}, and ${shown} for p-values from ${tidy(pLo)} to ${tidy(pHi)}.`,
     ...roundingNotes(rounding, (r) => matches(tails, r)),

@@ -58,7 +58,9 @@ test('imports a pasted table and a file, and reports a bad one', async ({ page }
   await expect(page.getByRole('alert')).toContainText('empty');
   await page.getByLabel('Table', { exact: true }).fill('Variable\tN\tM\tsite\nA\t28\t5.19\tx');
   await page.getByRole('button', { name: 'Replace the table' }).click();
-  await expect(page.locator('#notes')).toHaveText('Loaded 1 row. Ignored columns: site.');
+  await expect(page.locator('#notes')).toHaveText(
+    /^Loaded 1 row\. Ignored columns: site\. 1 mean has no data type/,
+  );
   await expect(rowButton(page, 1)).toHaveText(/Inconsistent/);
 
   await page.getByRole('button', { name: 'Paste or import a table' }).click();

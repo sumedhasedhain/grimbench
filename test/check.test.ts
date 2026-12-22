@@ -115,6 +115,38 @@ describe('details that prevent false flags', () => {
       expect(run({ mean: '2.6', sd: printed, n: '25' }).overall).toBe('consistent');
     }
   });
+  it('offers nearest SDs that are consistent under every convention (GRIMMER and DEBIT)', () => {
+    let seen = 0;
+    for (const rounding of Object.keys(ROUNDINGS) as Rounding[]) {
+      for (let s = 0; s < 260; s += 1) {
+        const sd = (s / 100).toFixed(2);
+        for (const cells of [
+          { mean: '2.6', n: '25' },
+          { mean: '2.75', n: '8' },
+          { mean: '1.33', n: '3' },
+          { mean: '2.17', n: '6', items: '2' },
+          ...(s <= 60 ? [{ mean: '0.01', n: '400', data: 'binary' }] : []),
+          ...(s <= 60 ? [{ mean: '0.5', n: '13', data: 'binary' }] : []),
+        ]) {
+          for (const near of run({ ...cells, sd }, rounding).checks[1]?.nearest ?? []) {
+            seen++;
+            const again = run({ ...cells, sd: near.printed }, rounding).checks[1];
+            if (again?.verdict === 'inconsistent') {
+              expect.fail(`${JSON.stringify(cells)} ${sd} -> ${near.printed} ${rounding}`);
+            }
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(1000);
+  });
+  it('explains an SD that falls into a gap between possible binary SDs', () => {
+    // 2 to 6 ones among 400 give .0706, .0864, .0996, .1113 and .1218
+    const check = run({ mean: '0.01', sd: '0.08', n: '400', data: 'binary' }).checks[1]!;
+    expect(check.verdict).toBe('inconsistent');
+    expect(check.nearest.map((x) => x.exact)).toEqual(['0.0706', '0.0864']);
+    expect(check.why.join(' ')).toContain('0.08 falls between two neighbouring values');
+  });
   it('offers nearest means and percentages that are themselves consistent', () => {
     for (let m = 100; m < 200; m++) {
       for (const n of ['7', '28', '61', '88']) {
@@ -151,6 +183,15 @@ describe('p-values', () => {
     const [check] = run({ test: 't', df1: '28', statistic: '2.20', p: '.018' }).checks;
     expect(check?.verdict).toBe('inconsistent');
     expect(check?.why.join()).toContain('one-tailed');
+  });
+
+  it('says when rounded degrees of freedom explain a mismatch', () => {
+    // Welch t = 3.00 with 4.6 df gives p = .0332; with 5 df it would be .0301
+    const cells = { test: 't', statistic: '3.00', p: '.033' };
+    expect(run({ ...cells, df1: '4.6' }).overall).toBe('consistent');
+    const [check] = run({ ...cells, df1: '5' }).checks;
+    expect(check?.verdict).toBe('inconsistent');
+    expect(check?.why.join(' ')).toContain('were rounded to whole numbers');
   });
 
   it('never flags a correctly rounded report (6,000 simulated results)', () => {

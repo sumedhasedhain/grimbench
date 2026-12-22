@@ -6,6 +6,7 @@ import {
   ceilDiv,
   floorDiv,
   formatFraction,
+  formatRoot,
   integersIn,
   interval,
   isqrt,
@@ -133,9 +134,15 @@ export function grimmerHasNoPower(g: GrimmerInput): boolean {
   return g.n >= 5n && width >= 2n * g.sd.den * g.sd.den * g.n;
 }
 
-export function sdOf(g: Pick<GrimmerInput, 'n' | 'items' | 'formula'>, w: Witness): number {
-  const spread = Number(g.n * w.squares - w.total * w.total);
-  return Math.sqrt(spread / Number(divisor(g.n, g.formula))) / Number(g.items);
+/** The SD of a sample, printed exactly at a given precision. */
+export function printSd(
+  g: Pick<GrimmerInput, 'n' | 'items' | 'formula'>,
+  w: Witness,
+  decimals: number,
+  rounding?: Rounding,
+): string {
+  const spread = g.n * w.squares - w.total * w.total;
+  return formatRoot(spread, divisor(g.n, g.formula) * g.items * g.items, decimals, rounding);
 }
 
 /** Achievable SDs closest to the reported interval from below and above, over all allowed totals. */
@@ -186,6 +193,32 @@ export function debit(
     if ((sd.loClosed ? v >= lo : v > lo) && (sd.hiClosed ? v <= hi : v < hi)) return k;
   }
   return null;
+}
+
+/** The counts whose SDs lie closest to the reported interval, among those that fit the mean. */
+export function nearestCounts(
+  mean: Interval,
+  sd: Interval,
+  n: bigint,
+  formula: SdFormula,
+): { lowest: bigint; highest: bigint; below?: bigint; above?: bigint } {
+  const [first, last] = totals(mean, n);
+  const middle = sd.lo * sd.lo * divisor(n, formula);
+  const out: { lowest: bigint; highest: bigint; below?: bigint; above?: bigint } = {
+    lowest: first,
+    highest: first,
+  };
+  const spread = (k: bigint) => k * (n - k);
+  for (let k = first; k <= last && k <= n; k++) {
+    const v = spread(k);
+    if (v < spread(out.lowest)) out.lowest = k;
+    if (v > spread(out.highest)) out.highest = k;
+    // Called only when no count fits, so each one lies entirely below or above the interval
+    if (v * sd.den * sd.den <= middle) {
+      if (out.below === undefined || v > spread(out.below)) out.below = k;
+    } else if (out.above === undefined || v < spread(out.above)) out.above = k;
+  }
+  return out;
 }
 
 /** The achievable fractions on either side of a reported value: k/cells below and above. */

@@ -112,6 +112,21 @@ export function formatFraction(
   return decimals ? `${s.slice(0, -decimals)}.${s.slice(-decimals)}` : s;
 }
 
+/** Prints sqrt(num/den) (num >= 0) with a fixed number of decimals, exactly. */
+export function formatRoot(
+  num: bigint,
+  den: bigint,
+  decimals: number,
+  rounding: Rounding = 'half-up',
+): string {
+  const scaled = num * 100n ** BigInt(decimals);
+  let units = isqrt(scaled / den);
+  const vsHalf = 4n * scaled - (2n * units + 1n) ** 2n * den;
+  const tieUp = rounding !== 'half-even' || units % 2n === 1n;
+  if (rounding !== 'truncate' && (vsHalf > 0n || (vsHalf === 0n && tieUp))) units += 1n;
+  return formatFraction(units, 10n ** BigInt(decimals), decimals);
+}
+
 export function isqrt(n: bigint): bigint {
   if (n < 2n) return n;
   let x = 1n << BigInt((n.toString(2).length + 1) >> 1);

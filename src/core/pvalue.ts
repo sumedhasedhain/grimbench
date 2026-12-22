@@ -40,8 +40,8 @@ export function reportedRange(p: ReportedP, rounding: Rounding): Range {
 }
 
 /** Degrees of freedom printed with decimals (Welch, Greenhouse-Geisser) are rounded values too. */
-function dfPoints(df: Reported, rounding: Rounding): number[] {
-  if (df.decimals === 0) return [Number(df.mag)];
+function dfPoints(df: Reported, rounding: Rounding, wholeIsRounded: boolean): number[] {
+  if (df.decimals === 0 && !wholeIsRounded) return [Number(df.mag)];
   const [lo, hi] = toNumber(interval(df, rounding));
   return [0, 0.25, 0.5, 0.75, 1].map((f) => Math.max(lo + f * (hi - lo), 1e-6));
 }
@@ -56,13 +56,14 @@ export interface PInput {
 
 /**
  * Range of p over the rounding interval of the statistic. The tail shrinks as the statistic grows,
- * so the ends of its interval give the ends of the range.
+ * so the ends of its interval give the ends of the range. With wholeDfIsRounded, df printed without
+ * decimals are treated as rounded as well.
  */
-export function recomputeP(input: PInput, rounding: Rounding): Range {
+export function recomputeP(input: PInput, rounding: Rounding, wholeDfIsRounded = false): Range {
   const [lo, hiRaw] = toNumber(interval(input.statistic, rounding));
   const hi = input.test === 'r' ? Math.min(1, hiRaw) : hiRaw;
-  const a = input.df1 ? dfPoints(input.df1, rounding) : [0];
-  const b = input.df2 ? dfPoints(input.df2, rounding) : [0];
+  const a = input.df1 ? dfPoints(input.df1, rounding, wholeDfIsRounded) : [0];
+  const b = input.df2 ? dfPoints(input.df2, rounding, wholeDfIsRounded) : [0];
   const tail = (x: number, d1: number, d2: number): number => {
     switch (input.test) {
       case 'F':
