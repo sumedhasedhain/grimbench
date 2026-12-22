@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": false,
+    "rewriteRelativeImportExtensions": true,
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist-cli",
+    "lib": ["ES2023"]
+  },
+  "include": ["src/cli.ts"]
+}
